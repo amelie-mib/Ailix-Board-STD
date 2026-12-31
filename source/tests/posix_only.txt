@@ -1,0 +1,33 @@
+# 윈도우에서 돌지 않는 시험. 받는 곳 감시가 쓰는 os.O_DIRECTORY 가 없거나 심볼릭 링크를 만들
+# 권한이 없다. 로컬(윈도우)에서만 건너뛰고 판정은 리눅스 CI 로 한다. 새 시험은 이 목록 대신
+# @pytest.mark.posix_only 를 붙인다
+tests/clinician/test_receipt_violations.py::test_violation_filter_lists_folder_groups_without_patient_values
+tests/console/test_batch_queries.py::test_scan_checks_fingerprints_together
+tests/console/test_folders.py::test_clinician_account_makes_a_folder
+tests/console/test_folders.py::test_counts_failed_folders_and_recreate
+tests/console/test_folders.py::test_department_link_cannot_redirect_folder_operations
+tests/console/test_folders.py::test_departments_add_and_rename
+tests/console/test_folders.py::test_suspension_and_default_assignee
+tests/console/test_intake.py::test_source_check_and_guide
+tests/console/test_intake_violations.py::test_clinician_view_scope_and_resolution
+tests/console/test_intake_violations.py::test_expired_violations_are_deleted
+tests/console/test_intake_violations.py::test_seven_codes_with_limits_and_no_patient_values
+tests/console/test_jobs.py::test_no_patient_name_folder_or_file_name_anywhere
+tests/console/test_no_patient_values_sweep.py::test_no_console_get_api_returns_patient_values
+tests/console/test_watcher.py::test_a_deferred_file_does_not_fail_the_rest_of_the_scan
+tests/console/test_watcher.py::test_a_folder_over_the_page_limits_is_held_whole
+tests/console/test_watcher.py::test_a_later_file_over_the_case_pages_is_held
+tests/console/test_watcher.py::test_a_scan_failure_logs_only_department_and_doctor
+tests/console/test_watcher.py::test_archive_cannot_redirect_writes_or_purge
+tests/console/test_watcher.py::test_archive_does_not_move_a_changed_file
+tests/console/test_watcher.py::test_archive_is_purged_after_keep_days
+tests/console/test_watcher.py::test_archive_retries_without_receiving_twice
+tests/console/test_watcher.py::test_auto_intake_case_unit_as_built
+tests/console/test_watcher.py::test_department_folder_and_suspended_doctor
+tests/console/test_watcher.py::test_file_in_doctor_folder_is_received
+tests/console/test_watcher.py::test_files_wait_in_the_folder_while_new_intake_is_limited
+tests/console/test_watcher.py::test_hold_does_not_move_a_replaced_file
+tests/console/test_watcher.py::test_page_preflight_waits_for_the_whole_folder
+tests/console/test_watcher.py::test_rule_breaking_files_are_held
+tests/console/test_watcher.py::test_scan_rejects_links_devices_and_changes
+tests/console/test_watcher.py::test_unreachable_source_keeps_direct_intake

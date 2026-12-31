@@ -1,0 +1,179 @@
+From ccd35671403b4d88524a82fbad6a807537d17451 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 17:30:33 +0900
+Subject: [PATCH] =?UTF-8?q?fix(clinician):=20=EA=B8=B0=EB=A1=9D=20?=
+ =?UTF-8?q?=EC=A7=88=EB=AC=B8=20=EB=8B=B5=EB=B3=80=20=EC=B6=9C=EC=B2=98?=
+ =?UTF-8?q?=EB=A5=BC=20=EB=88=84=EB=A5=B4=EB=A9=B4=20=EC=9D=B8=EC=9A=A9?=
+ =?UTF-8?q?=ED=95=9C=20=EC=A4=84=EC=9D=84=20=EA=B0=95=EC=A1=B0=ED=95=9C?=
+ =?UTF-8?q?=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+엔진이 준 인용 좌표를 저장해 두고도 의료진 화면 응답(sentence_view)이 문서와
+쪽만 실어 원문 칸에 상자가 없었다. 인용마다 regions 를 싣는다. 화면은 기존
+상자 그리기를 그대로 쓴다. sentence_view 는 의료진 라우터에서만 쓰여 외부 연동
+응답에는 나가지 않는다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/api/v2/clinician_chat.py b/app/api/v2/clinician_chat.py
+index ac0157d52..5bc53bbcd 100644
+--- a/app/api/v2/clinician_chat.py
++++ b/app/api/v2/clinician_chat.py
+@@ -295,8 +295,13 @@ def sentence_view(sentence: dict[str, Any]) -> dict[str, Any]:
+         "text": sentence["text"],
+         "documentId": first["documentId"],
+         "page": first["page"],
++        # regions: 엔진 인용 좌표(4점 다각형). 원문 칸이 그 줄에 상자를 그린다
+         "citations": [
+-            {"documentId": c["documentId"], "page": c["page"]}
++            {
++                "documentId": c["documentId"],
++                "page": c["page"],
++                "regions": c.get("polygons") or [],
++            }
+             for c in sentence["citations"]
+         ],
+     }
+diff --git a/app/api/v2/schemas/clinician_chat.py b/app/api/v2/schemas/clinician_chat.py
+index b63e30ec6..95e15dd26 100644
+--- a/app/api/v2/schemas/clinician_chat.py
++++ b/app/api/v2/schemas/clinician_chat.py
+@@ -100,6 +100,7 @@ class ChatViewResponseTurnsItemScope(_Model):
+ class ChatViewResponseTurnsItemSentencesItemCitationsItem(_Model):
+     documentId: str
+     page: int
++    regions: list[list[dict[str, float]]] = []
+ 
+ 
+ class ChatViewResponseTurnsItemSentencesItem(_Model):
+@@ -187,6 +188,7 @@ class AskResponseScope(_Model):
+ class AskResponseSentencesItemCitationsItem(_Model):
+     documentId: str
+     page: int
++    regions: list[list[dict[str, float]]] = []
+ 
+ 
+ class AskResponseSentencesItem(_Model):
+@@ -224,6 +226,7 @@ class QuestionResponseScope(_Model):
+ class QuestionResponseSentencesItemCitationsItem(_Model):
+     documentId: str
+     page: int
++    regions: list[list[dict[str, float]]] = []
+ 
+ 
+ class QuestionResponseSentencesItem(_Model):
+diff --git a/tests/clinician/test_chat.py b/tests/clinician/test_chat.py
+index aeca37cfc..7c70a3c54 100644
+--- a/tests/clinician/test_chat.py
++++ b/tests/clinician/test_chat.py
+@@ -52,6 +52,7 @@ def __init__(self) -> None:
+         self.before_job: Any = None  # 작업 번호를 알리기 전에 부를 것
+         self.check_wanted = True
+         self.sent = 0  # 엔진에 실제로 보낸 질문 수
++        self.polygons: list[list[dict[str, float]]] = []  # 인용마다 같은 좌표
+ 
+     async def __call__(
+         self,
+@@ -93,7 +94,8 @@ async def __call__(
+         return engine_chat.Answer(
+             text=self.text,
+             citations=[
+-                engine_chat.Citation(docs[k], 1, [], index) for index, k in cites
++                engine_chat.Citation(docs[k], 1, self.polygons, index)
++                for index, k in cites
+             ],
+             conversation_id=conversation_id or f"conv-{len(self.calls)}",
+             job_id=f"job-q{len(self.calls)}",
+@@ -239,6 +241,36 @@ async def test_reassigned_question_cannot_be_replayed_or_continued(
+     assert engine.calls[-1]["conversation"] is None
+ 
+ 
++async def test_answer_citation_carries_engine_regions(
++    client: AsyncClient, db_session: AsyncSession, engine: Engine
++) -> None:
++    """원문 칸이 인용한 줄에 상자를 그리도록 엔진 좌표를 인용마다 싣는다(12-22 PO)"""
++    box = [
++        {"x": 0.1, "y": 0.2},
++        {"x": 0.5, "y": 0.2},
++        {"x": 0.5, "y": 0.25},
++        {"x": 0.1, "y": 0.25},
++    ]
++    engine.polygons = [box]
++    h, case = await ready_case(client, db_session)
++    turn = await ask(client, h, case)
++    done = await result(client, h, case, turn["id"])
++    assert done["status"] == "ANSWERED"
++    for sentence in done["sentences"]:
++        assert sentence["citations"][0]["regions"] == [box]
++
++
++async def test_answer_citation_without_engine_regions_is_empty(
++    client: AsyncClient, db_session: AsyncSession, engine: Engine
++) -> None:
++    """엔진이 좌표를 주지 않으면 regions 는 빈 목록이다(쪽만 연다)"""
++    h, case = await ready_case(client, db_session)
++    turn = await ask(client, h, case)
++    done = await result(client, h, case, turn["id"])
++    for sentence in done["sentences"]:
++        assert sentence["citations"][0]["regions"] == []
++
++
+ async def test_narrower_scope_starts_new_engine_conversation(
+     client: AsyncClient, db_session: AsyncSession, engine: Engine
+ ) -> None:
+diff --git a/tests/e2e/test_clinician_bundle8.py b/tests/e2e/test_clinician_bundle8.py
+index ab5219335..132680699 100644
+--- a/tests/e2e/test_clinician_bundle8.py
++++ b/tests/e2e/test_clinician_bundle8.py
+@@ -241,6 +241,46 @@ def poll(route: Route) -> None:
+     expect(page.locator(".source-link[aria-current='true']")).to_have_count(1)
+ 
+ 
++def test_0503_answer_source_marks_the_cited_line(page: Page) -> None:
++    """답변 출처를 누르면 원문 칸이 인용 좌표(regions)에 상자를 그린다(12-22 PO)"""
++    holder: dict[str, str] = {}
++
++    def remember(body: dict[str, Any]) -> None:
++        holder["doc"] = body["documents"][0]["documentId"]
++
++    live_chat(page, remember)
++    open_chat(page)
++    box = [
++        {"x": 0.1, "y": 0.2},
++        {"x": 0.6, "y": 0.2},
++        {"x": 0.6, "y": 0.25},
++        {"x": 0.1, "y": 0.25},
++    ]
++    cite = {"documentId": holder["doc"], "page": 1, "regions": [box]}
++    final = turn(
++        "ANSWERED",
++        fullness="FULL",
++        sentences=[
++            {
++                "sentenceId": "a" * 64,
++                "text": SENTENCE,
++                "quote": SENTENCE,
++                "documentId": holder["doc"],
++                "page": 1,
++                "citations": [cite],
++            }
++        ],
++        hiddenSentenceCount=0,
++    )
++    answer_routes(page, final)
++    page.route("**/citation", lambda r: r.fulfill(status=204))
++    ask(page)
++    page.locator(".cl-chat__sentence .source-link").click()
++    mark = page.locator("#source-pane .cl-source__mark")
++    expect(mark).to_have_count(1)
++    expect(mark).to_have_attribute("style", re.compile(r"left: 10%; top: 20%"))
++
++
+ def test_0502_stop_keeps_stopped_state(page: Page) -> None:
+     """TEST-A26-0502: [답변 중단] → 중단됨, [다시 보내기]"""
+     live_chat(page)
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)

@@ -1,0 +1,396 @@
+From d20d87c3a5ec168f764a6f5961e62c44b9ce33b8 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 13:26:00 +0900
+Subject: [PATCH] =?UTF-8?q?feat(clinician):=20=EC=A7=88=EB=AC=B8=20?=
+ =?UTF-8?q?=EB=B2=94=EC=9C=84=20=EC=AA=BD=EC=88=98=EA=B0=80=20=EA=B8=B0?=
+ =?UTF-8?q?=EC=A4=80=20=EC=9D=B4=EC=83=81=EC=9D=B4=EB=A9=B4=2005.01=20?=
+ =?UTF-8?q?=C2=B7=2005.05a=20=EC=97=90=20=EB=B2=94=EC=9C=84=20=EC=95=88?=
+ =?UTF-8?q?=EB=82=B4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+AI 엔진사 최종 시험 문의 반영(12-23 PO).
+- 설치 값 CLINICIAN_CHAT_SCOPE_NOTICE_PAGES(기본 250, 0이면 안내 안 함)
+- GET /api/v2/clinician/cases/{ref}/chat: scope.documents[].pages, scopeNoticePages
+- 05.01 화면 A: 지금 질문 범위(05.05a · 06.01 로 고른 범위, 없으면 요약 포함 전체)
+  쪽수 합계가 기준 이상이면 범위 줄 아래 info 안내. 고를 수 있는 병원은
+  [범위 정해 새 대화], 없는 병원은 질문에 날짜나 문서 종류를 적으라는 문구
+- 05.05a: 선택 건수 옆 쪽수 합계, 기준 이상이면 같은 안내
+- 질문은 막지 않는다
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/api/v2/clinician_chat.py b/app/api/v2/clinician_chat.py
+index 5b843e71f..3c3971925 100644
+--- a/app/api/v2/clinician_chat.py
++++ b/app/api/v2/clinician_chat.py
+@@ -221,6 +221,7 @@ def scope_view(chat: Chat) -> dict[str, Any]:
+     snap = chat.snap
+     allowed = chat_answer.included(snap)
+     latest = snap.latest_done if snap.case.summary_mode != "off" else None
++    pages = {m.slot.public_id: m.slot.page_count or 0 for m in snap.members}
+     documents = []
+     for row in summary.document_rows(snap):
+         ref = row["docRef"]
+@@ -238,6 +239,8 @@ def scope_view(chat: Chat) -> dict[str, Any]:
+                 "recordDate": str(row["recordDate"])[:10]
+                 if row["recordDate"]
+                 else None,
++                # 05.01 · 05.05a 질문 범위 쪽수 합계(scopeNoticePages 안내)
++                "pages": pages.get(ref, 0),
+                 "scope": scope.upper(),
+                 "status": state,
+                 # 화면 호환: available 은 고를 수 있는 문서(요약 포함)
+@@ -401,6 +404,8 @@ async def chat_view(
+         "hasConversations": past is not None,
+         # 05.07 처리 대기 판단 기준(설치 값, 12-16 PO)
+         "waitSeconds": settings.clinician_chat_wait_seconds,
++        # 05.01 · 05.05a 질문 범위가 이 쪽수 이상이면 범위를 줄이라는 안내(0이면 안 함)
++        "scopeNoticePages": settings.clinician_chat_scope_notice_pages,
+         # 04.01 ⑩ ?section=n: 입력창에 '{절 이름}에 대해: '를 채울 이름
+         "outline": [
+             {"order": s["order"], "title": s["title"]}
+diff --git a/app/api/v2/schemas/clinician_chat.py b/app/api/v2/schemas/clinician_chat.py
+index 95e15dd26..6af99b2b0 100644
+--- a/app/api/v2/schemas/clinician_chat.py
++++ b/app/api/v2/schemas/clinician_chat.py
+@@ -67,6 +67,7 @@ class ChatViewResponseScopeDocumentsItem(_Model):
+     documentType: str | None
+     typeNo: int | None
+     recordDate: str | None
++    pages: int
+     scope: str
+     status: str
+     state: str
+@@ -154,6 +155,7 @@ class ChatViewResponse(_Model):
+     conversationResultAt: str | None
+     hasConversations: bool
+     waitSeconds: int
++    scopeNoticePages: int
+     toc: list[ChatViewResponseTocItem]
+     jobRef: str | None
+     can: ChatViewResponseCan
+diff --git a/app/config.py b/app/config.py
+index 3c15a1a16..58cb8426e 100644
+--- a/app/config.py
++++ b/app/config.py
+@@ -438,6 +438,10 @@ def _mediup_access(self) -> Self:
+     # 05.07 처리 대기 판단: 질문이 이 시간(초) 넘게 시작되지 않으면 처리 대기 안내.
+     # 운영콘솔 04.04 질문 지연과 같은 설치 값(12-16 PO, 기본 30초, 시험 환경에서 조정)
+     clinician_chat_wait_seconds: int = Field(default=30, ge=5, le=600)
++    # 05.01 · 05.05a 질문 범위 안내: 질문 범위 쪽수 합계가 이 값 이상이면
++    # 범위를 줄이라는 안내 한 줄(질문은 막지 않음, AI 엔진사 최종 시험 문의
++    # 12-23 PO). 0이면 안내하지 않는다
++    clinician_chat_scope_notice_pages: int = Field(default=250, ge=0)
+     # engineMaxFileSizeMB: 엔진이 받는 파일 하나의 최대 크기. 실제 한도는 병원 값
+     # (ADM 03.10 파일 하나의 크기)과 이 값 중 작은 값. AI 엔진사 한도 확인 전 [미검증]
+     clinician_engine_max_file_size_mb: int = Field(default=100, ge=1, le=2048)
+diff --git a/app/i18n/en.json b/app/i18n/en.json
+index 9f5d4a068..4927c3c80 100644
+--- a/app/i18n/en.json
++++ b/app/i18n/en.json
+@@ -4049,6 +4049,8 @@
+   "clinician.chat.placeholder_next": "Ask a follow-up question",
+   "clinician.chat.scope_hint": "{n} documents to search, {range}",
+   "clinician.chat.scope_whole": "All of {name}",
++  "clinician.chat.scope_wide_pick": "The question scope is wide ({pages} pages). Answers may be slow or miss some records, so narrow the documents or period before asking.",
++  "clinician.chat.scope_wide_ask": "The question scope is wide ({pages} pages). Answers may be slow or miss some records, so include the date or document type of the record you need in your question.",
+   "clinician.chat.stop": "Stop answer",
+   "clinician.chat.send": "Send question",
+   "clinician.chat.scope_changed": "The records to search have changed. Please check the scope again.",
+@@ -4112,6 +4114,7 @@
+   "clinician.chat.clear_all": "Clear all",
+   "clinician.chat.pick_count": "{n} of {total} available selected",
+   "clinician.chat.pick_total": "{total} available",
++  "clinician.chat.pick_pages": "{pages} pages",
+   "clinician.chat.doc_processing": "Processing, selectable when done",
+   "clinician.chat.doc_failed": "Processing failed, not selectable",
+   "clinician.chat.doc_unverified": "Patient details not found, cannot be selected",
+diff --git a/app/i18n/ko.json b/app/i18n/ko.json
+index 73ce003f3..5d78aff9d 100644
+--- a/app/i18n/ko.json
++++ b/app/i18n/ko.json
+@@ -3951,6 +3951,8 @@
+   "clinician.chat.placeholder_next": "이어서 질문해 보세요",
+   "clinician.chat.scope_hint": "찾아볼 문서 {n}건, {range}",
+   "clinician.chat.scope_whole": "{name} 전체",
++  "clinician.chat.scope_wide_pick": "질문 범위가 {pages}쪽으로 넓습니다. 답이 늦거나 일부 기록을 찾지 못할 수 있으니 문서나 기간을 줄여 질문해 주세요.",
++  "clinician.chat.scope_wide_ask": "질문 범위가 {pages}쪽으로 넓습니다. 답이 늦거나 일부 기록을 찾지 못할 수 있으니 찾는 기록의 날짜나 문서 종류를 질문에 함께 적어 주세요.",
+   "clinician.chat.stop": "답변 중단",
+   "clinician.chat.send": "질문 보내기",
+   "clinician.chat.scope_changed": "질문 대상 자료가 바뀌었습니다. 범위를 다시 확인해 주세요.",
+@@ -4014,6 +4016,7 @@
+   "clinician.chat.clear_all": "전체 해제",
+   "clinician.chat.pick_count": "질문 가능 {total}건 중 {n}건 선택",
+   "clinician.chat.pick_total": "질문 가능 {total}건",
++  "clinician.chat.pick_pages": "{pages}쪽",
+   "clinician.chat.doc_processing": "처리 중, 끝나면 선택할 수 있음",
+   "clinician.chat.doc_failed": "처리 실패, 선택할 수 없음",
+   "clinician.chat.doc_unverified": "환자 정보 찾지 못함, 선택할 수 없음",
+diff --git a/app/static/js/clinician/chat.js b/app/static/js/clinician/chat.js
+index 51ce6a114..5698682aa 100644
+--- a/app/static/js/clinician/chat.js
++++ b/app/static/js/clinician/chat.js
+@@ -272,6 +272,15 @@ function draw() {
+     if (view.lost) view.thread.append(lostNode());
+     if (view.data.paused) view.thread.append(pausedNode());
+     const parts = [head(busy)];
++    // 질문 범위가 넓으면 범위 줄 아래 안내 한 줄(질문은 막지 않는다, 12-23 PO)
++    if (!noDocuments()) {
++        const pickable = view.data.scope.pickable;
++        const action = pickable
++            ? button({ variant: 'secondary', size: 'sm', label: t('clinician.chat.new_scoped'), disabled: busy, onClick: () => openScope() })
++            : null;
++        const wide = wideNotice(currentPages(), pickable, action);
++        if (wide) parts.push(wide);
++    }
+     if (oldConversation()) parts.push(oldNote());
+     parts.push(view.thread);
+     view.main.replaceChildren(h('div', { class: 'cl-chat__column' }, ...parts), composer(busy));
+@@ -466,6 +475,41 @@ function fill(text) {
+     }
+ }
+ 
++/** 요약 포함 문서 중 ids 의 쪽수 합계. 기간과 작성일 없는 문서 포함 여부는 05.05a 와 같은 규칙 */
++function scopePages(ids, startDate = null, endDate = null, includeUndated = true) {
++    const wanted = new Set(ids);
++    return view.data.scope.documents
++        .filter((doc) => doc.scope === 'INCLUDED' && wanted.has(doc.documentId))
++        .filter((doc) => (doc.recordDate
++            ? !((startDate && doc.recordDate < startDate) || (endDate && doc.recordDate > endDate))
++            : includeUndated))
++        .reduce((sum, doc) => sum + (doc.pages || 0), 0);
++}
++
++/** 지금 질문 범위의 쪽수: 같은 대화는 첫 질문의 범위, 05.05a · 06.01 로 고른 범위가 있으면 그 범위, 없으면 요약 포함 전체 */
++function currentPages() {
++    const s = view.data.scope;
++    const included = s.documents.filter((doc) => doc.scope === 'INCLUDED').map((doc) => doc.documentId);
++    const first = view.turns[0]?.scope;
++    if (first) return scopePages(first.picked ? first.documentIds : included, first.startDate, first.endDate);
++    if (view.pick) return scopePages(view.pick.documents, view.pick.startDate, view.pick.endDate, view.pick.includeUndated !== false);
++    return s.pages;
++}
++
++/** 질문 범위 안내(info): 쪽수 합계가 설치 값(scopeNoticePages) 이상일 때만. 0이면 안내하지 않는다 */
++function wideNotice(pages, pickable, action = null) {
++    const limit = view.data.scopeNoticePages || 0;
++    if (!limit || pages < limit) return null;
++    const node = notice({
++        tone: 'info',
++        inline: Boolean(action),
++        children: t(pickable ? 'clinician.chat.scope_wide_pick' : 'clinician.chat.scope_wide_ask', { pages: pages.toLocaleString() }),
++        actions: action ? [action] : [],
++    });
++    node.classList.add('cl-chat__wide');
++    return node;
++}
++
+ /** 지금 보낼 범위(05.05a 에서 고른 범위가 있으면 그것) */
+ function scopeOf(pick) {
+     const chosen = pick || view.pick;
+@@ -1118,6 +1162,16 @@ function scopeDialog(preset = null) {
+     const docError = fieldError('clinician.chat.pick_none');
+     const periodError = fieldError('clinician.chat.pick_period', 'cl-chat-period-error');
+     const count = metaText({ size: 14, children: t('clinician.chat.pick_total', { total: available.length }) });
++    // 선택 건수 옆 쪽수 합계와, 기준 이상이면 05.01 과 같은 안내(12-23 PO)
++    const pagesNote = metaText({ size: 14, children: '' });
++    const wide = h('div', { class: 'cl-chat__wide-slot' });
++    const tally = () => {
++        const pages = pickable ? scopePages(effective(), null, null) : s.pages;
++        pagesNote.textContent = t('clinician.chat.pick_pages', { pages: pages.toLocaleString() });
++        const node = wideNotice(pages, pickable);
++        wide.replaceChildren(...(node ? [node] : []));
++        wide.hidden = !node;
++    };
+     const all = button({ variant: 'secondary', size: 'xs', label: t('clinician.chat.select_all'), disabled: !available.length });
+     const rows = [];
+     const tbody = h('tbody', {});
+@@ -1126,6 +1180,7 @@ function scopeDialog(preset = null) {
+         node.hidden = !on;
+     };
+     const update = () => {
++        tally();
+         if (!pickable) return;
+         count.textContent = t('clinician.chat.pick_count', { total: available.length, n: chosen.size });
+         const full = available.length > 0 && chosen.size === available.length;
+@@ -1203,12 +1258,13 @@ function scopeDialog(preset = null) {
+         pickable ? metaText({ as: 'p', size: 14, children: t('clinician.chat.pick_intro') })
+             : neutralNotice({ children: t('clinician.chat.pick_unsupported') }),
+         h('section', { class: 'cl-chat__scope-part' },
+-            head(t('clinician.chat.pick_docs'), count, pickable ? all : null),
++            head(t('clinician.chat.pick_docs'), [count, icon('divider-vertical'), pagesNote], pickable ? all : null),
+             h('div', { class: 'cl-chat__docs' }, h('table', {},
+                 h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, h('span', { class: 'cl-sr-only' }, t('clinician.chat.pick_col_check'))),
+                     h('th', { scope: 'col' }, t('clinician.chat.pick_col_doc')), h('th', { scope: 'col' }, t('clinician.chat.pick_col_date')))),
+                 tbody)),
+-            docError),
++            docError,
++            wide),
+         h('section', { class: 'cl-chat__scope-part' },
+             head(t('clinician.chat.pick_period_title'), metaText({ size: 14, children: t('clinician.chat.pick_period_basis') })),
+             pickable ? h('div', { class: 'cl-chat__dates' },
+diff --git a/tests/clinician/test_chat.py b/tests/clinician/test_chat.py
+index da7726067..e4ec3f67d 100644
+--- a/tests/clinician/test_chat.py
++++ b/tests/clinician/test_chat.py
+@@ -185,6 +185,25 @@ async def test_chat_view_shows_scope_without_summary_first(
+     assert done["scope"]["documents"] == scope["included"]
+ 
+ 
++async def test_chat_view_carries_pages_for_the_scope_notice(
++    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    """질문 범위 안내: 문서마다 쪽수, 기준 쪽수(설치 값, 기본 250 · 0이면 안내 안 함)"""
++    assert settings.clinician_chat_scope_notice_pages == 250
++    h, case = await ready_case(client, db_session)
++    res = await client.get(f"{CASES}/{case}/chat", headers=h)
++    assert res.status_code == 200, res.text
++    body = res.json()
++    assert body["scopeNoticePages"] == 250
++    docs = body["scope"]["documents"]
++    assert docs and all(isinstance(d["pages"], int) for d in docs)
++    included = sum(d["pages"] for d in docs if d["scope"] == "INCLUDED")
++    assert included == body["scope"]["pages"]
++    monkeypatch.setattr(settings, "clinician_chat_scope_notice_pages", 0)
++    res = await client.get(f"{CASES}/{case}/chat", headers=h)
++    assert res.json()["scopeNoticePages"] == 0
++
++
+ async def test_chat_disabled_hospital_refuses_direct_address(
+     client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+ ) -> None:
+diff --git a/tests/e2e/test_clinician_bundle8.py b/tests/e2e/test_clinician_bundle8.py
+index 132680699..3d0462135 100644
+--- a/tests/e2e/test_clinician_bundle8.py
++++ b/tests/e2e/test_clinician_bundle8.py
+@@ -1596,3 +1596,125 @@ def remember(body: dict[str, Any]) -> None:
+     )
+     expect(options.nth(5)).to_have_text("5. 투약 기록")
+     expect(page.locator("#source-pane")).not_to_contain_text("[object Object]")
++
++
++# ------------------------------------------------- 질문 범위 쪽수 안내(12-23 PO)
++
++WIDE_PICK = (
++    "질문 범위가 {pages}쪽으로 넓습니다. 답이 늦거나 일부 기록을 찾지 못할 수 있으니"
++    " 문서나 기간을 줄여 질문해 주세요."
++)
++WIDE_ASK = (
++    "질문 범위가 {pages}쪽으로 넓습니다. 답이 늦거나 일부 기록을 찾지 못할 수 있으니"
++    " 찾는 기록의 날짜나 문서 종류를 질문에 함께 적어 주세요."
++)
++
++
++def wide_scope(
++    pages: list[int], *, limit: int = 250, pickable: bool = True
++) -> Callable[[dict[str, Any]], None]:
++    """요약 포함 합성 문서를 pages 쪽수로 둔다(작성일은 1월, 2월, ... 순)"""
++
++    def change(body: dict[str, Any]) -> None:
++        docs = [
++            {
++                "documentId": f"syn-doc-{i}",
++                "fileName": f"합성 기록 {i}.pdf",
++                "documentType": None,
++                "typeNo": None,
++                "recordDate": f"2026-{i:02d}-10",
++                "pages": n,
++                "scope": "INCLUDED",
++                "status": "done",
++                "state": "available",
++                "openable": True,
++            }
++            for i, n in enumerate(pages, start=1)
++        ]
++        body["scope"].update(
++            documents=docs,
++            included=len(docs),
++            pages=sum(pages),
++            pickable=pickable,
++            period={"from": "2026-01-10", "to": f"2026-{len(pages):02d}-10"},
++        )
++        body["scopeNoticePages"] = limit
++
++    return change
++
++
++def test_scope_notice_shows_from_the_install_value(page: Page) -> None:
++    """249쪽은 안내 없음, 250쪽부터 범위 줄 아래 info 안내와 [범위 정해 새 대화]"""
++    live_chat(page, wide_scope([200, 49]))
++    open_chat(page)
++    expect(page.locator(".cl-chat__scope-line")).to_be_visible()
++    expect(page.locator(".cl-chat__wide")).to_have_count(0)
++    page.unroute_all(behavior="ignoreErrors")
++    live_chat(page, wide_scope([200, 50]))
++    page.reload()
++    wide = page.locator(".cl-chat__wide")
++    expect(wide).to_have_class(re.compile(r"\bnotice--info\b"))
++    expect(wide.locator(".notice__text")).to_have_text(WIDE_PICK.format(pages=250))
++    # 질문은 막지 않는다. 한도 · 제한 · 초과라는 말은 쓰지 않는다(D-06)
++    expect(page.get_by_role("textbox", name="질문")).to_be_enabled()
++    for word in ("한도", "제한", "초과"):
++        expect(wide).not_to_contain_text(word)
++    wide.get_by_role("button", name="범위 정해 새 대화").click()
++    expect(page.get_by_role("dialog", name="질문할 문서와 기간")).to_be_visible()
++
++
++def test_scope_notice_off_when_install_value_is_zero(page: Page) -> None:
++    live_chat(page, wide_scope([3000], limit=0))
++    open_chat(page)
++    expect(page.locator(".cl-chat__scope-line")).to_be_visible()
++    expect(page.locator(".cl-chat__wide")).to_have_count(0)
++    page.get_by_role("button", name="대화 목록").click()
++    page.get_by_role("button", name="범위 정해 새 대화").click()
++    dialog = page.get_by_role("dialog", name="질문할 문서와 기간")
++    expect(dialog).to_contain_text("3,000쪽")
++    expect(dialog.locator(".cl-chat__wide")).to_have_count(0)
++
++
++def test_scope_notice_counts_the_picked_scope(page: Page) -> None:
++    """05.05a 에서 고른 문서, 06.01 에서 고른 기간의 쪽수로 판단한다"""
++    live_chat(page, wide_scope([200, 100]))
++    open_chat(page)
++    expect(page.locator(".cl-chat__wide .notice__text")).to_have_text(
++        WIDE_PICK.format(pages=300)
++    )
++    page.locator(".cl-chat__wide").get_by_role(
++        "button", name="범위 정해 새 대화"
++    ).click()
++    dialog = page.get_by_role("dialog", name="질문할 문서와 기간")
++    expect(dialog).to_contain_text("질문 가능 2건 중 2건 선택")
++    expect(dialog).to_contain_text("300쪽")
++    expect(dialog.locator(".cl-chat__wide")).to_have_text(WIDE_PICK.format(pages=300))
++    dialog.get_by_role("checkbox", name="합성 기록 2.pdf").uncheck()
++    expect(dialog).to_contain_text("질문 가능 2건 중 1건 선택")
++    expect(dialog).to_contain_text("200쪽")
++    expect(dialog.locator(".cl-chat__wide")).to_have_count(0)
++    dialog.get_by_role("button", name="선택한 문서로 새 대화").click()
++    expect(page.locator(".cl-chat__composer")).to_contain_text("찾아볼 문서 1건")
++    expect(page.locator(".cl-chat__wide")).to_have_count(0)
++    # 06.01 ⑨ 기간(1월만 → 200쪽)
++    page.goto(f"{chat_url(page)}?from=2026-01-01&to=2026-01-31")
++    expect(page.locator(".cl-chat__scope-line")).to_be_visible()
++    expect(page.locator(".cl-chat__wide")).to_have_count(0)
++    page.goto(f"{chat_url(page)}?from=2026-01-01&to=2026-02-28")
++    expect(page.locator(".cl-chat__wide .notice__text")).to_have_text(
++        WIDE_PICK.format(pages=300)
++    )
++
++
++def test_scope_notice_without_document_choice_asks_for_dates(page: Page) -> None:
++    """문서를 고를 수 없는 병원: 질문에 날짜나 문서 종류를 적으라는 문구, 버튼 없음"""
++    live_chat(page, wide_scope([180, 120], pickable=False))
++    open_chat(page)
++    wide = page.locator(".cl-chat__wide")
++    expect(wide).to_have_text(WIDE_ASK.format(pages=300))
++    expect(wide.get_by_role("button")).to_have_count(0)
++    page.get_by_role("button", name="대화 목록").click()
++    page.get_by_role("button", name="범위 정해 새 대화").click()
++    dialog = page.get_by_role("dialog", name="질문할 문서와 기간")
++    expect(dialog).to_contain_text("300쪽")
++    expect(dialog.locator(".cl-chat__wide")).to_have_text(WIDE_ASK.format(pages=300))
+
+# 공개본에서 뺀 파일: .env.example (internal), CHANGELOG.md (internal), README.md (internal)

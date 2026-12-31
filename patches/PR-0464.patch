@@ -1,0 +1,375 @@
+From 2495208a5fcedbd2b7e057bca61d6cc6b36dbae9 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 15:31:43 +0900
+Subject: [PATCH 1/3] =?UTF-8?q?fix(mediup):=20=EC=8A=B9=EC=9D=B8=20?=
+ =?UTF-8?q?=EC=B7=A8=EC=86=8C=EB=A5=BC=20=EB=8B=AB=EC=9D=80=20=EB=8F=99?=
+ =?UTF-8?q?=EC=95=88=EC=97=90=EB=8F=84=20=EC=8A=B9=EC=9D=B8=EB=B3=B8?=
+ =?UTF-8?q?=EC=9D=B4=20=EC=9E=88=EB=8A=94=20=EC=A0=91=EC=88=98=20=EA=B1=B4?=
+ =?UTF-8?q?=EC=9D=84=20=EC=99=84=EC=A0=84=20=EC=82=AD=EC=A0=9C=ED=95=9C?=
+ =?UTF-8?q?=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+12-16 PO(납품 필수). 철회 API 를 403 으로 닫자 잘못된 환자 · 잘못된 업로드 ·
+정보주체 요청 사유의 완전 삭제가 '철회 먼저'(409 APPROVAL_NOT_RETRACTED)에 막혔다.
+닫힌 동안(approvals.RETRACTION_OPEN = False)은 철회를 요구하지 않고 승인본을 묘비로
+남긴 뒤 지운다(purge.needs_retraction). 사용자 경로인 철회 API 는 그대로 403.
+묘비에는 환자 값 · 본문이 없고 본문은 환자 줄을 뺀 해시로만 남는다(시험으로 확인).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+(cherry picked from commit cc6be55e688aef6c01f31820738e4951b0a1a6be)
+---
+diff --git a/app/routers/case_reviews.py b/app/routers/case_reviews.py
+index 5fb400428..305a277e3 100644
+--- a/app/routers/case_reviews.py
++++ b/app/routers/case_reviews.py
+@@ -671,13 +671,9 @@ async def get_approval_text(
+     )
+ 
+ 
+-# 승인 취소(철회)는 이번 납품에서 막는다(12-16 PO). 다음 버전에서 06.07 [승인 취소]
+-# 버튼, 사유 입력과 함께 연다. 그 전까지 호출은 403
+-RETRACTION_OPEN = False
+-
+-
+ def retraction_open() -> None:
+-    if not RETRACTION_OPEN:
++    """승인 취소(철회)는 이번 납품에서 403(approvals.RETRACTION_OPEN, 12-16 PO)"""
++    if not approvals.RETRACTION_OPEN:
+         raise AppException(
+             "RETRACTION_CLOSED", "승인 취소는 이번 버전에서 쓰지 않습니다.", 403
+         )
+diff --git a/app/services/mediup/approvals.py b/app/services/mediup/approvals.py
+index a0536e012..5bf74b3ad 100644
+--- a/app/services/mediup/approvals.py
++++ b/app/services/mediup/approvals.py
+@@ -46,6 +46,10 @@
+ 
+ REVIEW_ENTITY = "Review"
+ APPROVAL_ENTITY = "Approval"
++# 승인 취소(철회)를 사용자가 부르는 경로(철회 API)는 이번 납품에서 닫는다(12-16 PO).
++# 닫힌 동안 완전 삭제는 철회를 먼저 요구하지 않고 승인본을 묘비로 정리한다.
++# 다음 버전에서 06.07 [승인 취소] 버튼, 사유 입력과 함께 연다
++RETRACTION_OPEN = False
+ 
+ MAX_OPS_PER_PATCH = 200
+ MAX_OPS = 5000
+diff --git a/app/services/mediup/purge.py b/app/services/mediup/purge.py
+index 5f9df1d05..36a5316ce 100644
+--- a/app/services/mediup/purge.py
++++ b/app/services/mediup/purge.py
+@@ -35,6 +35,7 @@
+ from app.models.record_question import RecordQuestion
+ from app.services import audit_log, events
+ from app.services.deletion import discard_document_if_orphaned
++from app.services.mediup import approvals as approval_store
+ from app.services.mediup import cases, copy_render, recovery
+ from app.services.mediup.actor import Actor
+ from app.services.mediup.approvals import APPROVAL_ENTITY
+@@ -49,6 +50,12 @@
+ NEEDS_RETRACTION = REASONS
+ 
+ 
++def needs_retraction(reason_code: str) -> bool:
++    """철회 API 가 닫힌 동안(이번 납품)은 철회를 먼저 요구하지 않는다. 승인본은 아래
++    묘비로 정리한다(12-16 PO). 철회를 다시 열면 이 검사도 돌아온다"""
++    return approval_store.RETRACTION_OPEN and reason_code in NEEDS_RETRACTION
++
++
+ @dataclass(frozen=True)
+ class Purged:
+     record: dict[str, Any]
+@@ -222,7 +229,7 @@ async def refusal(
+         return None
+     if case.state != CaseState.SEALED:
+         return _not_sealed()
+-    if reason_code in NEEDS_RETRACTION:
++    if needs_retraction(reason_code):
+         approvals = await _approvals(session, case.id)
+         retractions = await _retractions(session, [a.id for a in approvals])
+         live = [a.seq for a in approvals if a.id not in retractions]
+@@ -268,7 +275,7 @@ async def purge_case(
+ 
+     approvals = [] if discarding else await _approvals(session, case.id)
+     retractions = await _retractions(session, [a.id for a in approvals])
+-    if reason_code in NEEDS_RETRACTION:
++    if needs_retraction(reason_code):
+         live = [a.seq for a in approvals if a.id not in retractions]
+         if live:
+             await session.rollback()
+diff --git a/tests/mediup/test_purge.py b/tests/mediup/test_purge.py
+index 6d7c6a8d3..74b60e91b 100644
+--- a/tests/mediup/test_purge.py
++++ b/tests/mediup/test_purge.py
+@@ -45,11 +45,11 @@
+ @pytest.fixture(autouse=True)
+ def approval_on(monkeypatch: pytest.MonkeyPatch) -> None:
+     settings.mediup_features = ["summary", "approval"]
+-    # 철회 API 는 이번 납품에서 닫혀 있다(12-16 PO). 파기 시험은 다음 버전에서 열릴
+-    # 철회를 앞 단계로 쓰므로 연 채로 본다
+-    from app.routers import case_reviews
++    # 철회 API 는 이번 납품에서 닫혀 있다(12-16 PO). 파기 시험 대부분은 다음 버전에서
++    # 열릴 철회를 앞 단계로 쓰므로 연 채로 보고, 닫힌 동작은 따로 본다
++    from app.services.mediup import approvals as approval_store
+ 
+-    monkeypatch.setattr(case_reviews, "RETRACTION_OPEN", True)
++    monkeypatch.setattr(approval_store, "RETRACTION_OPEN", True)
+ 
+ 
+ def _keys() -> None:
+@@ -209,6 +209,49 @@ async def test_a_live_approval_must_be_retracted_first(client: AsyncClient) -> N
+     assert response.json()["error"]["details"]["seqs"] == [1]
+ 
+ 
++@pytest.mark.parametrize("reason", ["WRONG_PATIENT", "WRONG_UPLOAD", "SUBJECT_REQUEST"])
++async def test_purge_goes_through_while_retraction_is_closed(
++    client: AsyncClient,
++    db_session: AsyncSession,
++    monkeypatch: pytest.MonkeyPatch,
++    reason: str,
++) -> None:
++    """이번 납품(철회 API 닫힘)에서도 승인본이 있는 접수 건을 완전 삭제한다(12-16 PO)
++
++    사용자 경로인 철회 API 는 403 이고, 완전 삭제는 승인본을 묘비로 정리한다.
++    """
++    from app.services.mediup import approvals as approval_store
++
++    monkeypatch.setattr(approval_store, "RETRACTION_OPEN", False)
++    case_id = await _ready(client, [record(), record()])
++    review = await _open(client, case_id)
++    assert (await _approve(client, case_id, review["id"])).status_code == 201
++
++    retract = await client.post(
++        _url(case_id, "/approvals/1/retraction"),
++        json={"reasonCode": "WRONG_PATIENT"},
++        headers=ACTOR,
++    )
++    _keys()
++    purged = await _purge(client, case_id, reason)
++
++    assert retract.status_code == 403
++    assert retract.json()["error"]["code"] == "RETRACTION_CLOSED"
++    assert purged.status_code == 201, purged.text
++    stones = list(await db_session.scalars(select(ApprovalTombstone)))
++    assert [(t.purge_reason_code, t.retracted_at) for t in stones] == [(reason, None)]
++    assert await _count(db_session, Approval) == 0
++    # 묘비에는 환자 값 · 본문이 없다. 본문은 해시(64자 16진수)로만 남는다
++    stone = stones[0]
++    values = " ".join(
++        str(getattr(stone, c.key)) for c in ApprovalTombstone.__table__.columns
++    )
++    for patient_value in ("김합성", "1960-01-02", "고혈압"):
++        assert patient_value not in values
++    assert len(stone.copy_body_hash) == 64
++    assert int(stone.copy_body_hash, 16) >= 0
++
++
+ async def test_an_approval_is_retracted_after_the_deletion_request(
+     client: AsyncClient,
+ ) -> None:
+diff --git a/tests/mediup/test_review_api.py b/tests/mediup/test_review_api.py
+index a843277df..e01127012 100644
+--- a/tests/mediup/test_review_api.py
++++ b/tests/mediup/test_review_api.py
+@@ -667,9 +667,9 @@ async def test_retraction_closes_the_copy_path(
+     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+ ) -> None:
+     """다음 버전에서 열 철회의 동작(이번 납품에서는 RETRACTION_OPEN 으로 닫힘)"""
+-    from app.routers import case_reviews
++    from app.services.mediup import approvals as approval_store
+ 
+-    monkeypatch.setattr(case_reviews, "RETRACTION_OPEN", True)
++    monkeypatch.setattr(approval_store, "RETRACTION_OPEN", True)
+     case_id = await _ready(client, [record(), record()])
+     review = await _open(client, case_id)
+     await _approve(client, case_id, review["id"])
+
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)
+
+From d18f11e40484fe9b4a5146ccb2a82a65bf50e668 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 15:31:53 +0900
+Subject: [PATCH 2/3] =?UTF-8?q?fix(clinician):=20=EB=AC=B8=EC=84=9C?=
+ =?UTF-8?q?=EC=A0=91=EC=88=98=20=EA=B3=84=EC=A0=95=EC=9D=B4=2003.02a=20?=
+ =?UTF-8?q?=EC=97=90=20=EB=8B=A4=EC=8B=9C=20=EB=93=A4=EC=96=B4=EC=99=80?=
+ =?UTF-8?q?=EB=8F=84=20403=20=EC=97=86=EC=9D=B4=20=EC=99=84=EB=A3=8C=20?=
+ =?UTF-8?q?=ED=99=94=EB=A9=B4=EC=9D=84=20=EB=B3=B8=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+12-16 PO 2. 문서접수 계정은 대리 접수 뒤 03.02a 완료 화면에 머물고 [문서 접수 현황
+열기]로 03.02b 로 간다(03.02a 역할별 완료 문구, ⑥). 다시 들어오면 의료진 전용
+GET /api/v1/cases/{id}(403) 대신 /api/v1/intake-receipts/{id} 로 전송 상태를 읽는다.
+main 의 03.02b 자동 이동은 PO 결정에 따라 뺐다. 전송 뒤 폴링을 하지 않는 main 의
+처리는 그대로 둔다. 서버 권한은 바꾸지 않았다.
+
+(cherry picked from commit 44df13c05ac15f59a87a6e4a8d869309910404b1)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/static/js/clinician/intake.js b/app/static/js/clinician/intake.js
+index 65870726a..e0d3e0505 100644
+--- a/app/static/js/clinician/intake.js
++++ b/app/static/js/clinician/intake.js
+@@ -16,6 +16,12 @@ import { intakeHome } from './receipts.js';
+ 
+ const API = '/api/v1/clinician/intake';
+ const CASES = '/api/v1/cases';
++// 문서접수 계정이 03.02a 에 다시 들어오면 접수 건 상세(의료진 전용, 403) 대신 자기 접수 현황 API 를 읽는다
++const RECEIPTS = '/api/v1/intake-receipts';
++
++function statusUrl(ref, role) {
++    return `${role === 'INTAKE' ? RECEIPTS : CASES}/${encodeURIComponent(ref)}`;
++}
+ const POLL_MS = 3000;
+ const FOLDER_RULE = /^(\d{1,20})_(\d{8})$/;
+ const TYPES = {
+@@ -613,11 +619,7 @@ async function resume(ref) {
+     stateView(view.root, { kind: 'loading', title: t('clinician.intake.loading') });
+     const setup = await api(`${API}/setup`);
+     if (handleAuthFailure(setup)) return;
+-    if (setup.ok && setup.data.role === 'INTAKE') {
+-        location.replace(withLang('/mediup/intake'));
+-        return;
+-    }
+-    const result = await api(`${CASES}/${encodeURIComponent(ref)}`);
++    const result = await api(statusUrl(ref, setup.data?.role));
+     if (handleAuthFailure(result)) return;
+     if (!result.ok || !setup.ok) {
+         location.replace(withLang('/mediup/unavailable'));
+diff --git a/tests/clinician/test_intake.py b/tests/clinician/test_intake.py
+index e1a575684..cce3e18aa 100644
+--- a/tests/clinician/test_intake.py
++++ b/tests/clinician/test_intake.py
+@@ -341,3 +341,45 @@ async def count() -> int:
+     await db_session.commit()
+     assert await count() == 1
+     assert await db_session.scalar(verdict) == f"B:{reading.id}" != original
++
++
++async def test_intake_account_follows_its_case_to_the_finding_state(
++    client: AsyncClient, db_session: AsyncSession
++) -> None:
++    """03.02a(12-16 PO): 문서접수 계정이 대리 접수한 건을 전송 → 완료 → 찾기 상태까지
++    자기 접수 현황 API 로 본다(403 없음). 의료진 전용 상세는 그대로 403,
++    환자 값은 없다"""
++    doc = await person(db_session, "doc01", "김의료")
++    await person(db_session, "int01", "정접수", role="intake", position=None)
++    h = await signed_in(client, "int01")
++    res = await client.post(
++        V2,
++        json={"uploads": [{"uploadKey": "k0"}], "assigneeId": doc.subject},
++        headers={**h, "Idempotency-Key": "staff-follow"},
++    )
++    assert res.status_code == 201, res.text
++    ref = res.json()["caseId"]
++    status_url = f"{HOST}/api/v1/intake-receipts/{ref}"
++    from tests.mediup.test_intake_api import FILENAME, _pdf
++
++    before = await client.get(status_url, headers=h)
++    put = await client.put(
++        f"{V2}/{ref}/uploads/k0",
++        files=[("files", (FILENAME, _pdf("staff-follow"), "application/pdf"))],
++        headers=h,
++    )
++    assert put.status_code == 201, put.text
++    sent = await client.get(status_url, headers=h)
++    await read(two_records()[:1])
++    found = await client.get(status_url, headers=h)
++
++    codes = [r.status_code for r in (before, sent, found)]
++    assert codes == [200, 200, 200], codes
++    assert before.json()["uploads"][0]["uploadKey"] == "k0"
++    assert sent.json()["state"] == "sealed"
++    # 파일별 찾기 상태(환자 확인 쪽)는 싣지 않고 접수 단계만 준다
++    assert "members" not in found.json() and "identity" not in found.json()
++    assert found.json()["phase"]
++    assert "김합성" not in found.text and FILENAME not in found.text
++    # 의료진 전용 상세(요약 · 환자 확인 쪽)는 문서접수 계정에 여전히 막혀 있다
++    assert (await client.get(f"{V2}/{ref}", headers=h)).status_code == 403
+diff --git a/tests/e2e/test_clinician_bundle3.py b/tests/e2e/test_clinician_bundle3.py
+index ec8a61154..14e8438b2 100644
+--- a/tests/e2e/test_clinician_bundle3.py
++++ b/tests/e2e/test_clinician_bundle3.py
+@@ -1090,3 +1090,41 @@ def receipts(route: Route) -> None:
+     expect(failed.get_by_text("사유 보기")).to_have_count(0)
+     expect(mismatch).to_contain_text("환자 정보 불일치")
+     expect(mismatch.get_by_text("사유 보기")).to_be_visible()
++
++
++def test_intake_account_sends_and_stays_on_0302a_without_403(
++    page: Page, tmp_path: Path
++) -> None:
++    """03.02a(12-16 PO): 문서접수 계정이 대리 접수하면 완료 화면에 머물고, 전송 · 찾기
++    상태를 읽는 동안 403 이 없다. [문서 접수 현황 열기]로 03.02b"""
++    denied: list[str] = []
++    page.on(
++        "response",
++        lambda r: denied.append(r.url) if r.status == 403 else None,
++    )
++    page.goto(base(page) + "/mediup/login")
++    page.wait_for_selector("#cl-auth-box:not([data-pending])")
++    page.fill("#cl-login-id", "int01")
++    page.fill("#cl-login-password", PASSWORD)
++    page.keyboard.press("Enter")
++    page.wait_for_url("**/mediup/intake**")
++    page.get_by_role("button", name="문서 접수").click()
++    page.wait_for_url("**/mediup/cases/new**")
++    page.locator("#cl-intake-assignee").select_option(label="김의료 | 내과")
++    page.locator(".cl-intake__zone input[type=file]").set_input_files(
++        [str(p) for p in synthetic_files(tmp_path)[:2]]
++    )
++    page.get_by_role("button", name="접수 시작").click()
++    notice = page.locator(".cl-intake .notice").first
++    expect(notice).to_contain_text("김의료")
++    assert "case=" in page.url
++    # 찾기 상태를 읽는 동안(폴링 한두 번) 화면이 그대로다
++    page.wait_for_timeout(3000)
++    expect(page.locator(".cl-intake .notice").first).to_contain_text("김의료")
++    expect(page.locator(".state-view--forbidden")).to_have_count(0)
++    page.reload()
++    expect(page.locator(".cl-intake__files tbody tr")).to_have_count(2)
++    assert denied == []
++    page.get_by_role("button", name="문서 접수 현황 열기").click()
++    page.wait_for_url("**/mediup/intake**")
++    expect(page.locator(".cl-cases__title")).to_have_text("문서 접수 현황")
+
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)
+
+From 6e6938378bf495774632c33bb92e55b740d6b4ce Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 16:14:04 +0900
+Subject: [PATCH 3/3] =?UTF-8?q?test(clinician):=20=EC=82=AC=EC=9D=B4?=
+ =?UTF-8?q?=EB=93=9C=EB=B0=94=20'=EA=B2=80=ED=86=A0=20=EC=B4=88=EC=95=88'?=
+ =?UTF-8?q?=EC=9D=B4=2006.03(/review)=EC=9C=BC=EB=A1=9C=20=EA=B0=80?=
+ =?UTF-8?q?=EB=8A=94=EC=A7=80=20=ED=99=95=EC=9D=B8?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+12-16 PO: 04.01 [검토하기]와 사이드바 검토는 v2.1 06.03. main 은 이미 그렇게
+되어 있어 시험만 더한다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/tests/e2e/test_clinician_bundle4.py b/tests/e2e/test_clinician_bundle4.py
+index ff2fd97ac..cc210bc63 100644
+--- a/tests/e2e/test_clinician_bundle4.py
++++ b/tests/e2e/test_clinician_bundle4.py
+@@ -124,6 +124,9 @@ def test_summary_shows_patient_row_sidebar_sections_and_sources(page: Page) -> N
+ def test_summary_and_old_links_go_to_v21_review(page: Page) -> None:
+     sign_in(page)
+     open_summary(page, "ready")
++    # 사이드바 '검토 초안'도 v2.1 06.03(/review), 옛 /review/edit 가 아니다(12-16 PO)
++    sidebar = page.locator(".cl-sidebar__item", has_text="검토 초안")
++    expect(sidebar).to_have_attribute("href", re.compile(r"/review(\?.*)?$"))
+     page.locator(".cl-summary__head .button--primary").click()
+     root = f"{base(page)}/mediup/cases/{ref(page, 'ready')}"
+     expect(page).to_have_url(f"{root}/review")

@@ -1,0 +1,22 @@
+From be2958b3c834c5b857b846185079dee9e976efa5 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 13:20:22 +0900
+Subject: [PATCH] =?UTF-8?q?docs(deploy):=20=EC=B2=AB=20=EA=B4=80=EB=A6=AC?=
+ =?UTF-8?q?=EC=9E=90=20=EB=8B=A8=EA=B3=84=EC=97=90=20=EB=B3=B4=EC=A1=B4=20?=
+ =?UTF-8?q?=EA=B8=B0=EA=B0=84=20=EC=84=A4=EC=A0=95,=20=EC=9A=B4=EC=98=81?=
+ =?UTF-8?q?=20=ED=91=9C=EC=97=90=20=EC=A7=88=EB=AC=B8=20=EB=B2=94=EC=9C=84?=
+ =?UTF-8?q?=20=EC=95=88=EB=82=B4=20=EC=B6=94=EA=B0=80?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+AI 엔진사 최종 시험 문의 2건 반영(12-23 PO).
+- 「5. 첫 관리자」: ADM 03.04 · 03.04a · 03.05 로 보존 기간을 넣는 단계와,
+  질문 기능을 켠 설치의 엔진 사본 보존 · 삭제 규칙
+- 「8. 운영」: 질문 답이 늦거나 기록을 못 찾을 때(CLINICIAN_CHAT_SCOPE_NOTICE_PAGES)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+
+# 공개본에서 뺀 파일: deploy/mediup/README.md (internal)

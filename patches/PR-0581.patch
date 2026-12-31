@@ -1,0 +1,187 @@
+From 1d0be80b3e842c00bedf09ed28022ff7e3a97340 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 16:48:40 +0900
+Subject: [PATCH 1/2] =?UTF-8?q?fix(clinician):=20=EC=A0=88=20=EC=84=A0?=
+ =?UTF-8?q?=ED=83=9D=20=EB=AA=A9=EB=A1=9D=EA=B3=BC=20=EB=B2=94=EC=9C=84=20?=
+ =?UTF-8?q?=EC=A4=84=EC=9D=98=20=EC=A0=88=20=EC=9D=B4=EB=A6=84=EC=9D=84=20?=
+ =?UTF-8?q?=EA=B8=80=EC=9E=90=EB=A1=9C=20=EB=B3=B4=EC=9D=B8=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+서버는 절 이름을 {ko, en} 으로 준다. 기록 질문 [검토 초안에 추가]의 '절 선택'
+목록(05.06 ⑫)과 승인본 파일 만들기 [범위 확인]의 범위 줄(08.01 ⑨)이 이 값을
+그대로 찍어 '5. [object Object]'처럼 보였다. 두 곳 모두 named() 로 꺼낸다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/static/js/clinician/chat.js b/app/static/js/clinician/chat.js
+index f4371879d..51ce6a114 100644
+--- a/app/static/js/clinician/chat.js
++++ b/app/static/js/clinician/chat.js
+@@ -1605,7 +1605,7 @@ async function openDraft(turn) {
+     const error = h('p', { class: 'cl-chat__field-error', role: 'alert', hidden: true });
+     const select = h('select', { class: 'field__input', id: 'cl-chat-section', required: true, 'aria-required': 'true' },
+         h('option', { value: '' }, t('clinician.chat.section_pick')),
+-        ...target.sections.map((sec, i) => h('option', { value: sec.sectionId }, `${i + 1}. ${sec.title}`)));
++        ...target.sections.map((sec, i) => h('option', { value: sec.sectionId }, `${i + 1}. ${named(sec.title)}`)));
+     const hint = metaText({ as: 'p', size: 14, children: t('clinician.chat.draft_pick_hint') });
+     const boxes = [];
+     const refresh = () => {
+diff --git a/app/static/js/clinician/export.js b/app/static/js/clinician/export.js
+index 3be5d74ad..f94e8e88c 100644
+--- a/app/static/js/clinician/export.js
++++ b/app/static/js/clinician/export.js
+@@ -14,7 +14,7 @@ import { api, headers, requestId } from './http.js';
+ import { handleAuthFailure } from './session.js';
+ import { stateView } from './states.js';
+ import { actionBar, button, h, icon, metaText, notice, statusBadge } from './ui.js';
+-import { API, stamp } from './case-frame.js';
++import { API, named, stamp } from './case-frame.js';
+ import {
+     approvalBox, approvalPath, barLine, currentSeq, failed, field, frame, pageRef, previewPane, purposeBody, purposeField, purposeMissing,
+     scopeField,
+@@ -177,7 +177,7 @@ function scopePanel() {
+     const picked = view.scope ? view.data.sections.findIndex((s) => s.sectionId === view.scope) : -1;
+     const scope = picked < 0
+         ? t('clinician.output.scope_all', { n: view.data.sections.length })
+-        : `${picked + 1}. ${view.data.sections[picked].title || ''}`;
++        : `${picked + 1}. ${named(view.data.sections[picked].title)}`;
+     return h('section', { class: 'cl-out__check', 'aria-label': t('clinician.export.scope_check') },
+         h('p', {}, t('clinician.export.scope_version', { n: view.seq })),
+         h('p', {}, t('clinician.export.scope_range', { scope })),
+diff --git a/tests/e2e/test_clinician_bundle7.py b/tests/e2e/test_clinician_bundle7.py
+index 39fe72802..70a80f1e5 100644
+--- a/tests/e2e/test_clinician_bundle7.py
++++ b/tests/e2e/test_clinician_bundle7.py
+@@ -937,3 +937,21 @@ def compare(route: Route) -> None:
+     expect(page.locator("#cl-crumbs li:not(.cl-crumbs__sep)")).to_have_text(
+         ["담당 환자 문서", "문서 접수 001", "검토 초안", "새 결과와 비교"]
+     )
++
++
++def test_0801_scope_check_names_the_one_picked_section(page: Page) -> None:
++    """08.01 ⑨ [범위 확인](12-22 PO): 절 하나만 고르면 범위 줄에 그 절 이름을 보인다"""
++    approve(page)
++    page.goto(case_url(page, "/export?seq=1"))
++    expect(page.locator("h1")).to_have_text("승인본 파일 만들기")
++    scope = page.locator("select.cl-out__select").filter(
++        has=page.locator("option", has_text="승인본 전체")
++    )
++    picked = scope.locator("option").nth(1)
++    label = picked.inner_text()
++    assert re.fullmatch(r"1\. \S.*", label), label
++    scope.select_option(index=1)
++    page.get_by_role("button", name="범위 확인").click()
++    panel = page.get_by_role("region", name="범위 확인")
++    expect(panel).to_contain_text(label)
++    expect(panel).not_to_contain_text("[object Object]")
+diff --git a/tests/e2e/test_clinician_bundle8.py b/tests/e2e/test_clinician_bundle8.py
+index 43a1c5975..ab5219335 100644
+--- a/tests/e2e/test_clinician_bundle8.py
++++ b/tests/e2e/test_clinician_bundle8.py
+@@ -1492,3 +1492,67 @@ def old(body: dict[str, Any]) -> None:
+     page.goto(chat_url(page) + "?conversation=22222222-2222-4222-8222-222222222222")
+     page.wait_for_selector(".cl-chat__composer")
+     expect(page.locator("#source-pane")).to_be_hidden()
++
++
++# 양식 절 키(순서대로). 절 이름은 서버가 주는 {ko, en} 그대로 쓴다
++FORM_SECTIONS = (
++    "referral",
++    "plan",
++    "course",
++    "problems",
++    "medications",
++    "allergies",
++    "results",
++)
++
++
++def test_0506_section_pick_shows_form_section_names(page: Page) -> None:
++    """05.06 ⑫ 절 선택(12-22 PO): 서버가 주는 {ko, en} 절 이름을 글자로 보인다.
++
++    절 이름은 이 화면 응답(outline)의 실제 값을 그대로 넣는다. [object Object] 없음
++    """
++    holder: dict[str, Any] = {}
++
++    def remember(body: dict[str, Any]) -> None:
++        holder["doc"] = body["documents"][0]["documentId"]
++        holder["outline"] = body["outline"]
++        body["can"] = {"draft": True}
++
++    live_chat(page, remember)
++    open_chat(page)
++    titles = sorted(holder["outline"], key=lambda s: s["order"])
++    assert all(isinstance(s["title"], dict) for s in titles)
++    answer_routes(
++        page,
++        turn(
++            "ANSWERED",
++            fullness="FULL",
++            sentences=[
++                {
++                    "sentenceId": "c" * 64,
++                    "text": SENTENCE,
++                    "quote": SENTENCE,
++                    "documentId": holder["doc"],
++                    "page": 1,
++                    "recordDate": None,
++                },
++            ],
++        ),
++    )
++    sections = [
++        {"sectionId": sid, "title": s["title"]}
++        for sid, s in zip(FORM_SECTIONS, titles, strict=True)
++    ]
++    page.route(
++        "**/draft-target",
++        lambda r: r.fulfill(json={"draft": {"kind": "new", "sections": sections}}),
++    )
++    ask(page)
++    page.get_by_role("button", name="검토 초안에 추가").click()
++    options = page.locator("#source-pane #cl-chat-section option")
++    expect(options).to_have_count(8)
++    expect(options).to_have_text(
++        ["절 선택", *[f"{s['order']}. {s['title']['ko']}" for s in titles]]
++    )
++    expect(options.nth(5)).to_have_text("5. 투약 기록")
++    expect(page.locator("#source-pane")).not_to_contain_text("[object Object]")
+
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)
+
+From 9f34bbab8a99cc62cbb705640140afa54df50634 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 16:56:45 +0900
+Subject: [PATCH 2/2] =?UTF-8?q?test(clinician):=20=EB=B2=94=EC=9C=84=20?=
+ =?UTF-8?q?=ED=99=95=EC=9D=B8=20=EC=8B=9C=ED=97=98=EC=9D=B4=20=EC=95=9E=20?=
+ =?UTF-8?q?=EC=8B=9C=ED=97=98=EC=9D=98=20=ED=8C=8C=EC=9D=BC=EA=B3=BC=20?=
+ =?UTF-8?q?=EA=B4=80=EA=B3=84=EC=97=86=EC=9D=B4=2008.01=20=EC=9D=84=20?=
+ =?UTF-8?q?=EC=97=B0=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/tests/e2e/test_clinician_bundle7.py b/tests/e2e/test_clinician_bundle7.py
+index 70a80f1e5..ea49324dd 100644
+--- a/tests/e2e/test_clinician_bundle7.py
++++ b/tests/e2e/test_clinician_bundle7.py
+@@ -942,6 +942,12 @@ def compare(route: Route) -> None:
+ def test_0801_scope_check_names_the_one_picked_section(page: Page) -> None:
+     """08.01 ⑨ [범위 확인](12-22 PO): 절 하나만 고르면 범위 줄에 그 절 이름을 보인다"""
+     approve(page)
++
++    def no_file(route: Route) -> None:
++        # 앞 시험이 만든 파일과 관계없이 08.01 입력 화면을 연다
++        route.fulfill(json={**route.fetch().json(), "job": None})
++
++    page.route(re.compile(r".*/approval/1/export(\?.*)?$"), no_file)
+     page.goto(case_url(page, "/export?seq=1"))
+     expect(page.locator("h1")).to_have_text("승인본 파일 만들기")
+     scope = page.locator("select.cl-out__select").filter(

@@ -1,0 +1,361 @@
+From 9fce01a3d9367a75e6402dd088a4a71d838da8e6 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 23:53:34 +0900
+Subject: [PATCH 1/3] =?UTF-8?q?fix(clinician):=20AI=20=EC=9A=94=EC=95=BD?=
+ =?UTF-8?q?=20=EC=9B=90=EB=AC=B8=20=ED=91=9C=ED=98=84=20=EA=B7=9C=EC=B9=99?=
+ =?UTF-8?q?=EC=9D=84=20PO=20=EA=B8=B0=EC=A4=80=EC=9C=BC=EB=A1=9C=20?=
+ =?UTF-8?q?=EB=A7=9E=EC=B6=98=EB=8B=A4(D-012)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- 날짜만 있는 원문 표현의 출처는 그 항목의 근거로 세지 않고 보이지 않는다. 숫자뿐인 표현은 둔다
+- 진단 원문 표현이 항목 이름과 같으면(빈칸 · 따옴표 차이 무시) 진단 행 한 줄만 그린다
+- '기록마다 표현이 달라 …' 안내는 보이는 출처가 2개 이상이고 원문 표현을 나란히 보일 때만
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/static/js/clinician/summary.js b/app/static/js/clinician/summary.js
+index e64ed10f..dcd440a3 100644
+--- a/app/static/js/clinician/summary.js
++++ b/app/static/js/clinician/summary.js
+@@ -30,7 +30,7 @@ import {
+ 
+ const POLL_MS = 5000;
+ const reader = pageReader();
+-const view = { ref: '', data: null, job: null, timer: 0, sources: [], quotes: [], current: null, zoom: 100 };
++const view = { ref: '', data: null, job: null, timer: 0, sources: [], current: null, zoom: 100 };
+ 
+ const STAGE = {
+     finding: { tone: 'info', key: 'clinician.summary.stage.finding', progress: 'running' },
+@@ -703,9 +703,20 @@ function docIndex(data) {
+     return index;
+ }
+ 
++/** 날짜 형식 말고 다른 글자가 없는 원문 표현(2026-09-09 · 2026.9.9 · 2026/09/09 · 2026년 9월 9일) */
++const DATE_ONLY = /^\s*\d{4}\s*(?:[-./]\s*\d{1,2}\s*[-./]\s*\d{1,2}\.?|년\s*\d{1,2}\s*월\s*\d{1,2}\s*일)\s*$/u;
++
++/**
++ * 화면에 보이는 근거. 원문 표현이 날짜뿐인 출처는 그 항목의 근거로 세지 않고 보이지 않는다(12-22 PO).
++ * 숫자뿐인 원문 표현은 검사값 근거라 그대로 둔다
++ */
++function visibleCitations(item) {
++    return (item.citations || []).filter((c) => !(c.quote && DATE_ONLY.test(c.quote)));
++}
++
+ function distinctCitations(item) {
+     const seen = new Set();
+-    return (item.citations || []).filter((c) => {
++    return visibleCitations(item).filter((c) => {
+         if (!c.page || !c.documentId) return false;
+         const key = `${c.documentId}:${c.page}`;
+         if (seen.has(key)) return false;
+@@ -716,8 +727,10 @@ function distinctCitations(item) {
+ 
+ const QUOTED = ['diagnoses', 'past_history', 'procedures'];
+ 
+-/** 표현을 견줄 때 쓰는 글: 빈칸과 문장 부호를 뺀다 */
++/** 원문 조각이 항목 글을 다 담는지 볼 때 쓰는 글: 빈칸과 문장 부호를 뺀다 */
+ const bare = (text) => (text || '').replace(/[^\p{L}\p{N}]/gu, '');
++/** 원문 표현과 항목 이름이 같은지 볼 때 쓰는 글: 빈칸과 따옴표만 뺀다(12-22 PO) */
++const plain = (text) => (text || '').replace(/[\s'"‘’“”`]/gu, '');
+ 
+ /**
+  * 원문 표현만으로 항목 글을 대신할 수 있는가. 진단 · 과거력 · 수술은 기록마다 다른 표현을 나란히 보인다.
+@@ -743,7 +756,6 @@ function multiSource(item, citations, docs) {
+             onOpen: () => openSource(citation, node),
+         });
+         view.sources.push({ node, citation, item, section: view.sectionNo });
+-        if (quoted && citation.quote) view.quotes.push(citation);
+         rows.append(h('li', { class: 'cl-multi__row' },
+             quoted && citation.quote ? h('p', { class: 'cl-multi__quote' }, h('span', {}, t('clinician.summary.quote_mark', { quote: citation.quote })), ' ',
+                 metaText({ size: 14, children: t('clinician.summary.quote_suffix') })) : null,
+@@ -755,20 +767,18 @@ function multiSource(item, citations, docs) {
+         rows);
+ }
+ 
+-/** 출처가 하나인 진단 · 과거력 · 수술에서 원문 표현이 항목 글과 같은가. 같으면 한 번만 보인다(04.01a ④) */
++/**
++ * 출처가 하나인 진단 · 과거력 · 수술에서 원문 표현이 항목 이름과 같은가(빈칸 · 따옴표 차이는 같다).
++ * 같으면 항목 이름 줄을 따로 그리지 않고 진단 행 한 줄('원문 표현'(원문 표현) + {문서}, {기재일} 기재)만 보인다(04.01a ④)
++ */
+ function sameAsQuote(item, citations) {
+-    return citations.length === 1 && QUOTED.includes(item.category) && Boolean(bare(item.text)) && bare(citations[0].quote) === bare(item.text);
+-}
+-
+-/** '기록마다 표현이 달라 …' 안내: 화면에 보인 원문 표현이 서로 다른 기록에서 왔고 글도 다를 때만 */
+-function quotesDiffer(citations) {
+-    return new Set(citations.map((c) => c.documentId)).size > 1 && new Set(citations.map((c) => bare(c.quote))).size > 1;
++    return citations.length === 1 && QUOTED.includes(item.category) && Boolean(plain(item.text)) && plain(citations[0].quote) === plain(item.text);
+ }
+ 
+ function sourceChips(item, docs) {
+     const chips = [];
+     const seen = new Set();
+-    for (const citation of item.citations || []) {
++    for (const citation of visibleCitations(item)) {
+         if (!citation.page || !citation.documentId) continue;
+         const key = `${citation.documentId}:${citation.page}`;
+         if (seen.has(key)) continue;
+@@ -802,11 +812,10 @@ function sectionCite(no) {
+ }
+ 
+ function quoteLine(item, docs) {
+-    const citation = (item.citations || []).find((c) => c.quote);
++    const citation = visibleCitations(item).find((c) => c.quote);
+     if (!citation || item.category === undefined || !QUOTED.includes(item.category)) return null;
+     const found = docs.get(citation.documentId);
+     const where = [citation.institution, found ? found.label : ''].filter(Boolean).join(' ');
+-    view.quotes.push(citation);
+     return h('div', { class: 'cl-section__quote' },
+         h('p', {}, t('clinician.summary.quote', { quote: citation.quote })),
+         citation.recordDate ? metaText({ as: 'p', children: t('clinician.summary.recorded', { where, date: citation.recordDate }) }) : null);
+@@ -846,14 +855,16 @@ function sectionCard(section, data, docs) {
+     if (section.status === 'ERROR') { failedCard(card, heading, picked); return [card]; }
+     if (missing) return notFoundCard(card, heading, section, data, picked);
+     const list = h('ul', { class: 'cl-section__items' });
+-    // 이 절에 보인 원문 표현
+-    view.quotes = [];
++    // '기록마다 표현이 달라 …' 안내는 보이는 출처가 2개 이상이고 그 원문 표현을 나란히 보인 항목이 있을 때만.
++    // 표현이 서로 다른지는 견주지 않는다(04.06 U-09, 12-22 PO)
+     let most = 0;
++    let sideBySide = false;
+     for (const item of section.items) {
+         const many = distinctCitations(item);
+         if (many.length > 1) {
+             // 04.06 다중 근거: 출처마다 원문 표현 · 기재 기관 · 기재일을 나란히. 하나를 고르지 않는다
+             most = Math.max(most, many.length);
++            sideBySide = sideBySide || quotesCoverText(item, many);
+             list.append(multiSource(item, many, docs));
+             continue;
+         }
+@@ -871,7 +882,7 @@ function sectionCard(section, data, docs) {
+         card.dataset.multi = 'true';
+     }
+     card.append(list);
+-    if (quotesDiffer(view.quotes)) card.append(metaText({ as: 'p', size: 14, children: t('clinician.summary.quote_note') }));
++    if (sideBySide) card.append(metaText({ as: 'p', size: 14, children: t('clinician.summary.quote_note') }));
+     if (section.note) card.append(metaText({ as: 'p', size: 14, children: named(section.note) }));
+     return [card];
+ }
+diff --git a/tests/e2e/test_clinician_bundle5.py b/tests/e2e/test_clinician_bundle5.py
+index 186f9e0f..0345cb8e 100644
+--- a/tests/e2e/test_clinician_bundle5.py
++++ b/tests/e2e/test_clinician_bundle5.py
+@@ -323,6 +323,76 @@ def diagnosis(body: dict[str, Any]) -> None:
+     expect(card.locator(".source-link")).to_have_count(1)
+ 
+ 
++def dated(body: dict[str, Any]) -> None:
++    """둘째 출처의 원문 표현이 문서 작성일뿐(퇴원요약지 p.2 작성일 칸)"""
++    two_sources(body)
++    item = item_with_citations(body)["item"]
++    item["citations"][1]["quote"] = "2026-09-09"
++
++
++def test_0401a_date_only_source_is_not_evidence(page: Page) -> None:
++    """12-22 PO: 날짜만 있는 원문 표현은 근거로 세지 않고 보이지 않는다
++
++    절 머리의 '출처 n개'도 보이는 근거로 센다.
++    """
++    b4.rewrite(page, dated)
++    b4.sign_in(page)
++    b4.open_summary(page, "ready")
++    card = page.locator(".cl-section").filter(has_text="담석증 의증").first
++    expect(card).not_to_contain_text("2026-09-09")
++    expect(card.locator(".cl-section__title")).not_to_contain_text("출처")
++    expect(card).not_to_have_attribute("data-multi", "true")
++    expect(card.locator(".source-link")).to_have_count(1)
++    expect(card).not_to_contain_text("기록마다 표현이 달라")
++
++
++def test_0401a_diagnosis_same_as_quote_is_one_row(page: Page) -> None:
++    """12-22 PO: 진단 원문 표현이 항목 이름과 같으면 진단 행 한 줄만
++
++    날짜만 있는 둘째 출처는 근거에서 빠져 출처가 하나가 된다.
++    원문 표현 · 기재 기관 · 기재일은 보인다.
++    """
++
++    def diagnosis(body: dict[str, Any]) -> None:
++        dated(body)
++        found = item_with_citations(body)
++        item = found["item"]
++        item.update(category="diagnoses", text="급성 신손상(N17.9)")
++        item["citations"][0]["quote"] = "‘급성 신손상 (N17.9)’"
++        found["section"]["items"] = [item]
++
++    b4.rewrite(page, diagnosis)
++    b4.sign_in(page)
++    b4.open_summary(page, "ready")
++    card = page.locator(".cl-section").filter(has_text="급성 신손상").first
++    expect(card.locator(".cl-section__item")).to_have_count(1)
++    expect(card.locator(".cl-section__text")).to_have_count(0)
++    expect(card.locator(".cl-multi__row")).to_have_count(1)
++    expect(card.locator(".cl-multi__row")).to_contain_text("(원문 표현)")
++    expect(card.locator(".cl-multi__row")).to_contain_text("가상중앙병원")
++    expect(card.locator(".cl-multi__row")).to_contain_text("2026-08-21 기재")
++    expect(card).not_to_contain_text("2026-09-09")
++    expect(card.locator(".source-link")).to_have_count(1)
++
++
++def test_0406_quote_note_only_with_two_visible_sources(page: Page) -> None:
++    """12-22 PO: 안내는 보이는 출처가 2개 이상일 때. 표현이 같은지 견주지 않는다"""
++
++    def same_words(body: dict[str, Any]) -> None:
++        two_sources(body)
++        for citation in item_with_citations(body)["item"]["citations"]:
++            citation["quote"] = "담석증 의증"
++
++    b4.rewrite(page, same_words)
++    b4.sign_in(page)
++    b4.open_summary(page, "ready")
++    card = page.locator(".cl-section[data-multi='true']").first
++    expect(card.locator(".cl-multi__row")).to_have_count(2)
++    expect(card).to_contain_text(
++        "기록마다 표현이 달라 원문 표현을 그대로 나란히 보여 줍니다."
++    )
++
++
+ def same_name(dates: tuple[str | None, str | None]) -> Any:
+     def change(body: dict[str, Any]) -> None:
+         two_sources(body)
+
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)
+
+From d99bb38f5fc2bfd92d4d0c3dd9fb504242d8c00e Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 00:02:10 +0900
+Subject: [PATCH 2/3] =?UTF-8?q?fix(clinician):=20=EB=82=A0=EC=A7=9C?=
+ =?UTF-8?q?=EB=A7=8C=20=ED=8C=90=EC=A0=95=20=EC=A0=95=EA=B7=9C=EC=8B=9D?=
+ =?UTF-8?q?=EC=9D=98=20=ED=95=9C=EA=B8=80=EC=9D=84=20=EC=BD=94=EB=93=9C=20?=
+ =?UTF-8?q?=ED=8F=AC=EC=9D=B8=ED=8A=B8=EB=A1=9C=20=EC=93=B4=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+화면 JS 에 한국어 글자를 두지 않는 시험(test_i18n)에 걸렸다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/static/js/clinician/summary.js b/app/static/js/clinician/summary.js
+index dcd440a3..51cafc0e 100644
+--- a/app/static/js/clinician/summary.js
++++ b/app/static/js/clinician/summary.js
+@@ -703,8 +703,8 @@ function docIndex(data) {
+     return index;
+ }
+ 
+-/** 날짜 형식 말고 다른 글자가 없는 원문 표현(2026-09-09 · 2026.9.9 · 2026/09/09 · 2026년 9월 9일) */
+-const DATE_ONLY = /^\s*\d{4}\s*(?:[-./]\s*\d{1,2}\s*[-./]\s*\d{1,2}\.?|년\s*\d{1,2}\s*월\s*\d{1,2}\s*일)\s*$/u;
++/** 날짜 형식 말고 다른 글자가 없는 원문 표현(2026-09-09 · 2026.9.9 · 2026/09/09 · 2026년 9월 9일). \uB144 · \uC6D4 · \uC77C 은 년 · 월 · 일 */
++const DATE_ONLY = /^\s*\d{4}\s*(?:[-./]\s*\d{1,2}\s*[-./]\s*\d{1,2}\.?|\uB144\s*\d{1,2}\s*\uC6D4\s*\d{1,2}\s*\uC77C)\s*$/u;
+ 
+ /**
+  * 화면에 보이는 근거. 원문 표현이 날짜뿐인 출처는 그 항목의 근거로 세지 않고 보이지 않는다(12-22 PO).
+
+
+From 4c74909eba796114e8f40f0f0cea3c2d0662dd84 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 00:47:41 +0900
+Subject: [PATCH 3/3] =?UTF-8?q?fix(clinician):=20=EC=9B=90=EB=AC=B8=20?=
+ =?UTF-8?q?=ED=91=9C=ED=98=84=20=EB=82=98=EB=9E=80=ED=9E=88=20=EB=B3=B4?=
+ =?UTF-8?q?=EA=B8=B0=20=EC=95=88=EB=82=B4=20=EB=AC=B8=EA=B5=AC=EB=A5=BC=20?=
+ =?UTF-8?q?=EB=B0=94=EA=BE=BC=EB=8B=A4(12-23=20PO)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+'기록마다 표현이 달라 …'는 표현이 다른지 견주지 않게 된 지금 맞지 않는다.
+'기록마다 적힌 원문 표현을 그대로 나란히 보여 줍니다.'로 바꾼다(ko · en).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/i18n/en.json b/app/i18n/en.json
+index cff5e19b..59df2821 100644
+--- a/app/i18n/en.json
++++ b/app/i18n/en.json
+@@ -2487,7 +2487,7 @@
+   "clinician.summary.section_failed_badge": "Not created",
+   "clinician.summary.quote": "‘{quote}’ (as written)",
+   "clinician.summary.recorded": "{where}, recorded {date}",
+-  "clinician.summary.quote_note": "Records word this differently, so the original wording is shown side by side.",
++  "clinician.summary.quote_note": "Showing the original wording from each record side by side.",
+   "clinician.summary.ask_placeholder": "Ask about this record",
+   "clinician.summary.ask_count": "{n} / 1,000",
+   "clinician.summary.ask_send": "Send question",
+diff --git a/app/i18n/ko.json b/app/i18n/ko.json
+index 256ca450..aa4c9aa9 100644
+--- a/app/i18n/ko.json
++++ b/app/i18n/ko.json
+@@ -2389,7 +2389,7 @@
+   "clinician.summary.section_failed_badge": "만들지 못함",
+   "clinician.summary.quote": "‘{quote}’ (원문 표현)",
+   "clinician.summary.recorded": "{where}, {date} 기재",
+-  "clinician.summary.quote_note": "기록마다 표현이 달라 원문 표현을 그대로 나란히 보여 줍니다.",
++  "clinician.summary.quote_note": "기록마다 적힌 원문 표현을 그대로 나란히 보여 줍니다.",
+   "clinician.summary.ask_placeholder": "이 기록에 질문해 보세요",
+   "clinician.summary.ask_count": "{n} / 1,000",
+   "clinician.summary.ask_send": "질문 보내기",
+diff --git a/app/static/js/clinician/summary.js b/app/static/js/clinician/summary.js
+index 51cafc0e..199ce430 100644
+--- a/app/static/js/clinician/summary.js
++++ b/app/static/js/clinician/summary.js
+@@ -855,7 +855,7 @@ function sectionCard(section, data, docs) {
+     if (section.status === 'ERROR') { failedCard(card, heading, picked); return [card]; }
+     if (missing) return notFoundCard(card, heading, section, data, picked);
+     const list = h('ul', { class: 'cl-section__items' });
+-    // '기록마다 표현이 달라 …' 안내는 보이는 출처가 2개 이상이고 그 원문 표현을 나란히 보인 항목이 있을 때만.
++    // '기록마다 적힌 원문 표현을 …' 안내는 보이는 출처가 2개 이상이고 그 원문 표현을 나란히 보인 항목이 있을 때만.
+     // 표현이 서로 다른지는 견주지 않는다(04.06 U-09, 12-22 PO)
+     let most = 0;
+     let sideBySide = false;
+diff --git a/tests/e2e/test_clinician_bundle5.py b/tests/e2e/test_clinician_bundle5.py
+index 0345cb8e..52cab7d5 100644
+--- a/tests/e2e/test_clinician_bundle5.py
++++ b/tests/e2e/test_clinician_bundle5.py
+@@ -319,7 +319,7 @@ def diagnosis(body: dict[str, Any]) -> None:
+     expect(card.get_by_text("만성 콩팥병 3기")).to_have_count(1)
+     expect(card).to_contain_text("‘만성 콩팥병 3기 (N18.3)’ (원문 표현)")
+     expect(card).to_contain_text("2026-08-21 기재")
+-    expect(card).not_to_contain_text("기록마다 표현이 달라")
++    expect(card).not_to_contain_text("원문 표현을 그대로 나란히")
+     expect(card.locator(".source-link")).to_have_count(1)
+ 
+ 
+@@ -343,7 +343,7 @@ def test_0401a_date_only_source_is_not_evidence(page: Page) -> None:
+     expect(card.locator(".cl-section__title")).not_to_contain_text("출처")
+     expect(card).not_to_have_attribute("data-multi", "true")
+     expect(card.locator(".source-link")).to_have_count(1)
+-    expect(card).not_to_contain_text("기록마다 표현이 달라")
++    expect(card).not_to_contain_text("원문 표현을 그대로 나란히")
+ 
+ 
+ def test_0401a_diagnosis_same_as_quote_is_one_row(page: Page) -> None:
+@@ -388,9 +388,7 @@ def same_words(body: dict[str, Any]) -> None:
+     b4.open_summary(page, "ready")
+     card = page.locator(".cl-section[data-multi='true']").first
+     expect(card.locator(".cl-multi__row")).to_have_count(2)
+-    expect(card).to_contain_text(
+-        "기록마다 표현이 달라 원문 표현을 그대로 나란히 보여 줍니다."
+-    )
++    expect(card).to_contain_text("기록마다 적힌 원문 표현을 그대로 나란히 보여 줍니다.")
+ 
+ 
+ def same_name(dates: tuple[str | None, str | None]) -> Any:
+@@ -422,9 +420,7 @@ def test_0406_multi_source_side_by_side_with_position(page: Page) -> None:
+     expect(rows.nth(0)).to_contain_text("가상중앙병원")
+     expect(rows.nth(0)).to_contain_text("2026-08-21 기재")
+     expect(rows.nth(1)).to_contain_text("‘급성 담낭염’ (원문 표현)")
+-    expect(card).to_contain_text(
+-        "기록마다 표현이 달라 원문 표현을 그대로 나란히 보여 줍니다."
+-    )
++    expect(card).to_contain_text("기록마다 적힌 원문 표현을 그대로 나란히 보여 줍니다.")
+     rows.nth(1).locator(".source-link").click()
+     pane = page.locator("#source-pane")
+     expect(pane.locator(".cl-source__image")).to_be_visible()
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)

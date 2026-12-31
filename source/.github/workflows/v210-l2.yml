@@ -1,0 +1,108 @@
+# v2.1.0 밤 · 수동 시험(L2). PR 을 막지 않는다. 옛 시험 묶음은 ci.yml 이 같은 시각에 돈다.
+name: v2.1.0 L2
+
+on:
+  schedule:
+    - cron: "0 17 * * *" # 한국 시각 02:00
+  workflow_dispatch:
+  # 이 파일을 고친 PR 에서만 스스로 확인한다
+  pull_request:
+    paths:
+      - .github/workflows/v210-l2.yml
+
+concurrency:
+  group: v210-l2-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pick:
+    name: 브라우저 시험 목록
+    runs-on: ubuntu-latest
+    outputs:
+      files: ${{ steps.pick.outputs.files }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        run: echo "files=$(python3 .github/scripts/pick_e2e.py --all)" >> "$GITHUB_OUTPUT"
+
+  e2e:
+    name: 브라우저 전체 (${{ matrix.file }})
+    needs: pick
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        file: ${{ fromJSON(needs.pick.outputs.files) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --extra dev
+      - run: uv run playwright install --with-deps chromium
+      - run: >-
+          uv run pytest -q -m e2e --junitxml=junit.xml
+          tests/e2e/${{ matrix.file }}.py
+      - if: always()
+        run: python3 .github/scripts/summary.py "${{ matrix.file }}" junit.xml
+
+  server:
+    name: 떠 있는 서버 시험 (로그인 · 공통 부품 · 진입점)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --extra dev
+      - run: uv run playwright install --with-deps chromium
+      - run: uv run python .github/scripts/server_e2e.py junit.xml
+      - if: always()
+        run: python3 .github/scripts/summary.py "떠 있는 서버 시험" junit.xml
+
+  widths:
+    name: 화면 폭 1280 · 1600 · 1920
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --extra dev
+      - run: uv run playwright install --with-deps chromium
+      - run: uv run pytest -q -m e2e --junitxml=junit.xml tests/e2e/test_widths.py
+      - if: always()
+        run: python3 .github/scripts/summary.py "화면 폭" junit.xml
+
+  package:
+    name: 오프라인 설치 패키지
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: 의존성 버전 고정 확인
+        run: uv lock --check
+      - run: docker build -t mediup:l2 --build-arg APP_REVISION=${{ github.sha }} .
+      # 인터넷 없이 잠근 의존성을 모두 불러오고 새 DB 를 만드는지 본다
+      - name: 네트워크 없이 확인
+        run: |
+          docker run --rm --network none -e ENGINE_VENDOR_BASE_URL=http://127.0.0.1:9 \
+            -e DATABASE_URL=sqlite+aiosqlite:////tmp/check.db mediup:l2 \
+            sh -c 'alembic upgrade head && python -c "import app.main" && python - <<PY
+          import importlib.metadata as m, tomllib
+          locked = {p["name"]: p.get("version") for p in tomllib.load(open("uv.lock", "rb"))["package"]}
+          found = {d.metadata["Name"].lower().replace("_", "-"): d.version for d in m.distributions()}
+          wrong = {n: (v, locked[n]) for n, v in found.items() if n in locked and locked[n] and v != locked[n]}
+          print(len(found), "개 확인, smbprotocol", found.get("smbprotocol", "없음"))
+          assert not wrong, wrong
+          assert ("smbprotocol" in locked) == ("smbprotocol" in found)
+          PY'
+      - name: 이미지 파일 만들기
+        run: docker save mediup:l2 | gzip > mediup.tar.gz && ls -lh mediup.tar.gz && sha256sum mediup.tar.gz

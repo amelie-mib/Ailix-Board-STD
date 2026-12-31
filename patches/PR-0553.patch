@@ -1,0 +1,385 @@
+From 67f5e400034ffa9c406015195a5e59b5b19bbcbe Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 23:18:57 +0900
+Subject: [PATCH 1/4] =?UTF-8?q?style(console):=20=EB=8F=99=EC=9E=91=20?=
+ =?UTF-8?q?=EC=A4=84=20=EA=B0=84=EA=B2=A9=EA=B3=BC=20=EC=9D=B4=EB=A6=84?=
+ =?UTF-8?q?=ED=91=9C=20=EC=83=89=EC=9D=84=20v2.1.0=20=EC=99=80=EC=9D=B4?=
+ =?UTF-8?q?=EC=96=B4=EC=97=90=20=EB=A7=9E=EC=B6=98=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+마지막 내용과 아래 동작 줄 사이를 24 에서 와이어의 52 로 맞추고
+사유 칸 · 파일 칸 · 알림 표 · 백업 범위 표의 높이와 이름표 색을 고친다.
+08.02 는 동작 줄을 생성 기록 뒤 판 맨 아래로 옮긴다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/static/css/console.css b/app/static/css/console.css
+index 27b38e717..f39559905 100644
+--- a/app/static/css/console.css
++++ b/app/static/css/console.css
+@@ -428,16 +428,25 @@ div:has(+ .cs-section-title, + section:not(.cs-card) > .cs-section-title:first-c
+ .cs-actions--end { justify-content: flex-end; }
+ 
+ /* 아래 동작 줄: 떠나거나 버리는 동작은 왼쪽, 주 버튼은 오른쪽 끝 */
+-/* 판 맨 아래에 붙는 동작 줄. 내용이 길면 내용 바로 뒤 */
++/* 판 맨 아래에 붙는 동작 줄. 내용이 길면 내용 아래로 40 띄우고 줄 여백 12(와이어) */
+ .cs-bar {
+     display: flex;
+     flex-wrap: wrap;
+     gap: 8px;
+     align-items: center;
+     margin-top: auto;
+-    padding-top: var(--spacing-2xl);
++    padding-top: calc(var(--spacing-6xl) + var(--spacing-md));
+ }
+ 
++/* 와이어에서 앞 내용과 24 떨어진 줄(03.04a 읽기 전용 표, 03.08 안내문), 비활성 사유가 붙는 줄(04.03) */
++section[aria-labelledby="console-retention-applied"] + .cs-bar,
++#console-deletions-note + .cs-bar { padding-top: calc(var(--spacing-2xl) + var(--spacing-md)); }
++#console-reprocess-why + .cs-bar { padding-top: 28px; }
++
++/* 간격 16 으로 쌓는 화면은 그만큼 뺀다 */
++:is(#console-audit-export-body, #console-audit-file-body, #console-notices-body, #console-incidents-body, #console-bundle-body, #console-vendor-body) > .cs-bar,
++.cs-form--grid > .cs-bar { padding-top: calc(var(--spacing-2xl) + var(--spacing-md)); }
++
+ /* 표가 판 끝까지 닿는 화면(01.01): 와이어의 줄 여백 12 */
+ #console-overview-support + .cs-bar { padding-top: 11px; }
+ 
+@@ -470,7 +479,11 @@ div:has(+ .cs-section-title, + section:not(.cs-card) > .cs-section-title:first-c
+ .cs-field__label,
+ .cs-field legend { padding: 0; color: var(--color-text-heading); font-size: var(--font-size-md); font-weight: 500; }
+ .cs-field:has(> .cs-input) > .cs-field__label { color: var(--color-text-neutral-strong); }
+-.cs-field:has(> .cs-select) { gap: var(--spacing-xs); }
++.cs-field:has(> .cs-period > .cs-input):not(:has(> .cs-period > .cs-select)) > .cs-field__label { color: var(--color-text-neutral-strong); }
++.cs-field:has(> .cs-input--area) > .cs-field__label { color: var(--color-text-heading); }
++.cs-field:has(> .cs-select, > .cs-pick, > .cs-input--area) { gap: var(--spacing-xs); }
++/* 값만 보이는 칸(07.04): 글자를 칸 가운데에 */
++output.cs-input { display: flex; align-items: center; }
+ .cs-form--grid .cs-input,
+ .cs-form--grid .cs-select { height: 44px; }
+ 
+@@ -559,7 +572,6 @@ div:has(+ .cs-section-title, + section:not(.cs-card) > .cs-section-title:first-c
+ .cs-toolbar .cs-btn { height: 40px; padding: 0 var(--spacing-lg); }
+ 
+ .cs-table-wrap { overflow-x: auto; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-bg-surface); }
+-.cs-table-wrap + .cs-bar { padding-top: var(--spacing-2xl); }
+ .cs-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+ .cs-table caption { padding: var(--spacing-md) var(--spacing-lg); color: var(--color-text-heading); font-size: var(--font-size-md); font-weight: 500; text-align: left; }
+ .cs-table th,
+@@ -842,9 +854,10 @@ section > .cs-options--stack + .cs-help { margin-top: var(--spacing-md); }
+ /* 02.02 ⑤-7 계정 보안: 값 칸 왼쪽에 버튼 두 개 */
+ .cs-security-actions { display: flex; gap: var(--spacing-xs); flex-wrap: wrap; }
+ #console-security .cs-help { margin-top: var(--spacing-2xs); }
+-.cs-input--reply { min-height: 60px; border-color: var(--color-border-input); border-radius: var(--radius-sm); }
+ .cs-input--area:not(.cs-input--reply) { min-height: 88px; }
+ .cs-input--area { height: auto; padding: var(--spacing-xs) var(--spacing-md); resize: vertical; font: inherit; word-break: keep-all; overflow-wrap: break-word; }
++/* 사유 칸(03.08a · 04.03): 60px, 글자는 위에서 10 */
++.cs-input--reply { height: 60px; min-height: 60px; padding-block: 10px; border-color: var(--color-border-input); border-radius: var(--radius-sm); }
+ 
+ /* 병원 설정과 적용(03.01 · 03.02 · 03.03 · 03.03a · 03.10 · 03.05) */
+ .cs-tiles--1 { grid-template-columns: minmax(0, 1fr); }
+@@ -866,7 +879,8 @@ section > .cs-options--stack + .cs-help { margin-top: var(--spacing-md); }
+ .cs-stepper__item--current { color: var(--color-text-heading); font-weight: 500; }
+ .cs-page--settings .cs-card { margin-top: var(--spacing-xl); }
+ .cs-page--settings .cs-form--grid { flex: none; margin-bottom: var(--spacing-xl); }
+-.cs-page--settings section > .cs-form--grid:last-child { margin-bottom: 0; }
++.cs-page--settings section > .cs-form--grid:last-child,
++.cs-page--settings .cs-form--grid:has(+ .cs-note) { margin-bottom: 0; }
+ .cs-page--settings .cs-form--grid + .cs-card { margin-top: 0; }
+ .cs-page--w960 .cs-form--grid { max-width: 880px; }
+ .cs-page--settings .cs-list { margin-bottom: var(--spacing-xl); }
+@@ -944,7 +958,8 @@ a.cs-tab:hover { color: var(--color-text-heading); }
+ /* ADM 05.04 운영 알림 기준: 입력칸 뒤 단위 */
+ .cs-unit { align-self: center; color: var(--color-text-neutral-aa); font-size: var(--font-size-sm); }
+ #console-alert-rules-events th { width: 300px; padding-left: var(--spacing-lg); color: var(--color-text-neutral-strong); font-weight: 500; }
+-#console-alert-rules-events td .cs-select { width: 160px; height: 36px; }
++#console-alert-rules-events :is(th, td) { padding-block: 12.5px; }
++#console-alert-rules-events td .cs-select { display: block; width: 160px; height: 36px; }
+ #console-alert-rules-events td:has(.cs-select) { padding-block: 5.5px; }
+ .cs-form--grid > .cs-field { min-width: 0; }
+ .cs-period--fill .cs-input { flex: 1 1 0; width: 0; min-width: 0; }
+@@ -1020,6 +1035,9 @@ a.cs-tab:hover { color: var(--color-text-heading); }
+ 
+ /* ---------------------------------------------------------------- 08.06a 외부 지원 임시 계정 */
+ 
++/* 병원 승인 칸은 와이어가 입력칸 모양(이름표 색과 간격) */
++.cs-field:has(> #console-vendor-approver) { gap: 8px; }
++.cs-field:has(> #console-vendor-approver) > .cs-field__label { color: var(--color-text-neutral-strong); }
+ /* 여러 개를 고르는 칸: 접힌 모양은 셀렉트와 같다 */
+ .cs-pick { position: relative; }
+ .cs-pick > summary { display: flex; align-items: center; cursor: pointer; list-style: none; }
+@@ -1051,7 +1069,7 @@ a.cs-tab:hover { color: var(--color-text-heading); }
+ /* 07.06 표가 판 끝까지 닿는다 */
+ #console-setup-actions { padding-top: 12px; }
+ .cs-scope-line { display: flex; flex-wrap: wrap; gap: var(--spacing-lg); align-items: center; justify-content: space-between; }
+-#console-backups-scope :is(th, td) { padding-block: 12px; }
++#console-backups-scope :is(th, td) { padding-block: 15px; }
+ #console-backups-table th:nth-child(1) { width: 132px; }
+ #console-backups-table th:nth-child(2),
+ #console-backups-table th:nth-child(3) { width: 212px; }
+@@ -1069,11 +1087,10 @@ a.cs-tab:hover { color: var(--color-text-heading); }
+ .cs-sys-steps { display: grid; gap: var(--spacing-lg); margin: 0; padding-left: var(--spacing-lg); }
+ .cs-sys-steps > li { display: grid; gap: var(--spacing-xs); }
+ .cs-sys-steps .cs-field { max-width: 360px; }
+-#console-license-verify-card .cs-field,
+ #console-setup-panel .cs-field,
+ #console-backup-verify-form .cs-field { max-width: 360px; margin-top: var(--spacing-md); }
+-/* 07.03 파일 칸: 고른 파일 줄이 버튼 위(와이어) */
+-#console-update-file-card .cs-file-pick { gap: var(--spacing-lg); margin: 0; }
++/* 05.03 · 07.03 파일 칸: 고른 파일 줄이 버튼 위(와이어) */
++:is(#console-license-verify-card, #console-update-file-card) .cs-file-pick { gap: var(--spacing-lg); margin: 0; }
+ div:has(> .cs-tiles:last-child) + .cs-card--stack { margin-top: 0; }
+-#console-update-file-card .cs-file-pick .cs-help { order: -1; margin: 0; line-height: 22px; color: var(--color-text-neutral-strong); font-size: var(--font-size-md); }
+-#console-update-file-card .cs-field { max-width: 432px; }
++:is(#console-license-verify-card, #console-update-file-card) .cs-file-pick .cs-help { order: -1; margin: 0; line-height: 22px; color: var(--color-text-neutral-strong); font-size: var(--font-size-md); }
++:is(#console-license-verify-card, #console-update-file-card) .cs-field { max-width: 432px; }
+diff --git a/app/static/js/console/bundle.js b/app/static/js/console/bundle.js
+index 318204d30..6a641788c 100644
+--- a/app/static/js/console/bundle.js
++++ b/app/static/js/console/bundle.js
+@@ -117,7 +117,7 @@ export function startBundle() {
+         const row = (label, state, control, id) => h('tr', { dataset: { row: id } },
+             h('th', { scope: 'row' }, h('div', { class: 'cs-bundle-row' }, label, control)),
+             h('td', {}, state));
+-        return [
++        const parts = [
+             h('h2', { class: 'cs-section-title', id: 'console-bundle-compose-title' }, t('console.bundle.compose_title')),
+             h('div', { class: 'cs-table-wrap' }, h('table', { class: 'cs-table cs-table--result', id: 'console-bundle-compose', 'aria-labelledby': 'console-bundle-compose-title' },
+                 h('thead', {}, h('tr', {},
+@@ -131,9 +131,10 @@ export function startBundle() {
+                         h('label', { class: 'cs-sr-only', for: approval.id }, t('console.bundle.approval_label')), approval), 'approval')))),
+             h('p', { class: 'cs-help', id: 'console-bundle-approval-help' }, t('console.bundle.approval_help')),
+             h('p', { class: 'cs-help' }, t('console.bundle.help')),
+-            status,
+-            h('div', { class: 'cs-bar', id: 'console-bundle-actions' }, h('div', { class: 'cs-bar__end' }, cancel, submit)),
+         ];
++        // 동작 줄은 판 맨 아래(와이어). 생성 기록 다음에 둔다
++        const bar = [status, h('div', { class: 'cs-bar', id: 'console-bundle-actions' }, h('div', { class: 'cs-bar__end' }, cancel, submit))];
++        return { parts, bar };
+     }
+ 
+     // ---------------------------------------------------------------- 결과와 반출
+@@ -232,6 +233,7 @@ export function startBundle() {
+ 
+     function draw() {
+         const target = data.incident;
++        const compose = target && data.can.create ? composition() : null;
+         const shown = latest && data.items.find((i) => i.bundleId === latest.bundleId);
+         ready(body,
+             banner('warning', t('console.bundle.banner_title'), t('console.bundle.banner'), { id: 'console-bundle-banner' }),
+@@ -240,7 +242,7 @@ export function startBundle() {
+                 { key: 'include', label: t('console.bundle.tile_include'), value: t('console.bundle.tile_include_value'), note: t('console.bundle.tile_include_note') },
+                 { key: 'export', label: t('console.bundle.tile_export'), value: t('console.bundle.tile_export_value'), note: t('console.bundle.tile_export_note') },
+             ]),
+-            target && data.can.create ? composition() : null,
++            compose && compose.parts,
+             !target && data.can.create ? h('p', { class: 'cs-help', id: 'console-bundle-pick' }, t('console.bundle.pick')) : null,
+             shown ? result(shown) : null,
+             h('h2', { class: 'cs-section-title', id: 'console-bundle-history-title' },
+@@ -248,7 +250,8 @@ export function startBundle() {
+             data.awaitingCount && data.can.approve
+                 ? h('p', { class: 'cs-help', id: 'console-bundle-awaiting-count' }, t('console.bundle.awaiting_count', { n: data.awaitingCount }))
+                 : null,
+-            history(data.items));
++            history(data.items),
++            compose && compose.bar);
+     }
+ 
+     async function load() {
+diff --git a/app/static/js/console/deletions.js b/app/static/js/console/deletions.js
+index d416c1626..d3fe45cad 100644
+--- a/app/static/js/console/deletions.js
++++ b/app/static/js/console/deletions.js
+@@ -380,7 +380,7 @@ export function startDeletions() {
+             chips(),
+             list(),
+             panelHost,
+-            h('p', { class: 'cs-footnote' }, t('console.deletions.auto_note')),
++            h('p', { class: 'cs-footnote', id: 'console-deletions-note' }, t('console.deletions.auto_note')),
+             h('div', { class: 'cs-bar' }, h('div', { class: 'cs-bar__end' }, textLink(t('console.deletions.policy_link'), page('/console/retention')), detailHost)));
+         renderPanel();
+     }
+diff --git a/app/static/js/console/intake.js b/app/static/js/console/intake.js
+index 9626840e1..8661f9c0d 100644
+--- a/app/static/js/console/intake.js
++++ b/app/static/js/console/intake.js
+@@ -161,7 +161,7 @@ export function startIntake() {
+         }
+         if (form.profiles.scan || form.profiles.export) {
+             rows.push(row(t('console.intake.first_screen'), null,
+-                h('p', { class: 'cs-fixed' }, badge(t('console.intake.fixed'), 'neutral'), t('console.intake.today_auto'))));
++                h('p', { class: 'cs-fixed' }, h('span', { class: 'cs-tag' }, t('console.intake.fixed')), t('console.intake.today_auto'))));
+         }
+         return h('section', { 'aria-labelledby': 'console-intake-settings' },
+             h('h2', { class: 'cs-section-title', id: 'console-intake-settings' }, t('console.intake.section_settings')),
+diff --git a/app/static/js/console/jobs.js b/app/static/js/console/jobs.js
+index 0a6ce3c56..90952456b 100644
+--- a/app/static/js/console/jobs.js
++++ b/app/static/js/console/jobs.js
+@@ -579,7 +579,7 @@ export function startReprocess() {
+             checks,
+             h('h2', { class: 'cs-section-title', id: 'console-reprocess-method-title' }, t('console.reprocess.method')),
+             method,
+-            h('div', { class: 'cs-field cs-gap-top' },
++            h('div', { class: 'cs-field cs-block' },
+                 h('label', { class: 'cs-field__label', for: 'console-reprocess-reason' }, t('console.reprocess.reason')),
+                 reason,
+                 h('p', { class: 'cs-help', id: 'console-reprocess-reason-help' }, t('console.reprocess.reason_no_patient'))),
+diff --git a/app/static/js/console/system.js b/app/static/js/console/system.js
+index 274f6ad34..811b154ec 100644
+--- a/app/static/js/console/system.js
++++ b/app/static/js/console/system.js
+@@ -310,10 +310,10 @@ export function startLicense() {
+                 }
+             },
+         });
+-        const fileCard = h('section', { class: 'cs-card cs-gap-top', id: 'console-license-verify-card', 'aria-labelledby': 'console-license-verify-card-title' },
++        const fileCard = h('section', { class: 'cs-card cs-card--stack', id: 'console-license-verify-card', 'aria-labelledby': 'console-license-verify-card-title' },
+             h('h2', { class: 'cs-section-title', id: 'console-license-verify-card-title' }, t('console.license.verify_title')),
+-            h('p', { class: 'cs-help' }, t('console.license.verify_help')),
+             picker.node,
++            h('p', { class: 'cs-help' }, t('console.license.verify_help')),
+             field('console-license-approval', 'console.system.import_approval', approval, 'console.system.import_approval_help'),
+             hint);
+         ready(root,
+
+
+From edc7498196646cdae3e92ff4455e46143e518473 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 23:46:49 +0900
+Subject: [PATCH 2/4] =?UTF-8?q?style(console):=20=EC=9E=AC=EC=B8=A1?=
+ =?UTF-8?q?=EC=A0=95=EC=97=90=EC=84=9C=20=EB=82=A8=EC=9D=80=20=EA=B0=84?=
+ =?UTF-8?q?=EA=B2=A9=20=C2=B7=20=EC=82=AC=EC=9C=A0=20=EC=B9=B8=20=ED=8F=AD?=
+ =?UTF-8?q?=20=C2=B7=20=ED=8C=8C=EC=9D=BC=20=EA=B8=80=EC=9E=90=20=EA=B5=B5?=
+ =?UTF-8?q?=EA=B8=B0=EB=A5=BC=20=EC=99=80=EC=9D=B4=EC=96=B4=EC=97=90=20?=
+ =?UTF-8?q?=EB=A7=9E=EC=B6=98=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+02.04 · 02.05 · 07.05 는 빈 칸과 표 여백이 동작 줄 간격에 더해지던 것을 뺀다.
+02.02 는 계정 보안 안내를 버튼 옆 같은 줄에 두고 담당 교수 목록의 위아래 여백을 없앤다.
+03.08a 사유 칸의 오른쪽 끝과 05.03 · 07.03 고른 파일 글자 굵기를 맞춘다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/static/css/console.css b/app/static/css/console.css
+index f39559905..01560be63 100644
+--- a/app/static/css/console.css
++++ b/app/static/css/console.css
+@@ -444,8 +444,11 @@ section[aria-labelledby="console-retention-applied"] + .cs-bar,
+ #console-reprocess-why + .cs-bar { padding-top: 28px; }
+ 
+ /* 간격 16 으로 쌓는 화면은 그만큼 뺀다 */
+-:is(#console-audit-export-body, #console-audit-file-body, #console-notices-body, #console-incidents-body, #console-bundle-body, #console-vendor-body) > .cs-bar,
+-.cs-form--grid > .cs-bar { padding-top: calc(var(--spacing-2xl) + var(--spacing-md)); }
++:is(#console-audit-export-body, #console-audit-file-body, #console-notices-body, #console-incidents-body, #console-bundle-body, #console-vendor-body) > .cs-bar { padding-top: calc(var(--spacing-2xl) + var(--spacing-md)); }
++/* 02.05: 오류 자리(빈 칸) 앞뒤로 격자 간격 16 이 두 번 들어간다 */
++.cs-form--grid > .cs-bar { padding-top: var(--spacing-xl); }
++/* 02.04: 비어 있는 결과 칸의 간격 12 를 뺀다 */
++.cs-role-editor + .cs-bar { padding-top: var(--spacing-6xl); }
+ 
+ /* 표가 판 끝까지 닿는 화면(01.01): 와이어의 줄 여백 12 */
+ #console-overview-support + .cs-bar { padding-top: 11px; }
+@@ -698,7 +701,7 @@ output.cs-input { display: flex; align-items: center; }
+ .cs-settings td { display: grid; gap: var(--spacing-xs); }
+ 
+ /* 담당 교수 지정 목록(02.02 ⑤-4) */
+-.cs-sup-list { margin: 0; padding: var(--spacing-xs) 0; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); list-style: none; }
++.cs-sup-list { margin: 0; padding: 0; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); list-style: none; }
+ .cs-sup { display: grid; grid-template-columns: 304px 1fr; align-items: center; min-height: 52px; padding: 0 var(--spacing-lg); }
+ .cs-sup__name { color: var(--color-text-heading); font-weight: 500; }
+ .cs-sup__end { display: flex; flex-wrap: wrap; gap: var(--spacing-md); align-items: center; color: var(--color-text-neutral-strong); }
+@@ -853,9 +856,12 @@ section > .cs-options--stack + .cs-help { margin-top: var(--spacing-md); }
+ 
+ /* 02.02 ⑤-7 계정 보안: 값 칸 왼쪽에 버튼 두 개 */
+ .cs-security-actions { display: flex; gap: var(--spacing-xs); flex-wrap: wrap; }
+-#console-security .cs-help { margin-top: var(--spacing-2xs); }
++/* 안내는 버튼 옆 같은 줄에 두고 자리가 모자라면 다음 줄로 */
++#console-security td { display: flex; flex-wrap: wrap; gap: var(--spacing-xs) var(--spacing-md); align-items: center; }
+ .cs-input--area:not(.cs-input--reply) { min-height: 88px; }
+ .cs-input--area { height: auto; padding: var(--spacing-xs) var(--spacing-md); resize: vertical; font: inherit; word-break: keep-all; overflow-wrap: break-word; }
++/* 03.08a: 아래 잠금 해제 칸과 오른쪽 끝을 맞춘다 */
++.cs-field:has(> #console-deletion-reply) { padding-right: calc(var(--spacing-2xl) + var(--spacing-xs)); }
+ /* 사유 칸(03.08a · 04.03): 60px, 글자는 위에서 10 */
+ .cs-input--reply { height: 60px; min-height: 60px; padding-block: 10px; border-color: var(--color-border-input); border-radius: var(--radius-sm); }
+ 
+@@ -1079,7 +1085,7 @@ a.cs-tab:hover { color: var(--color-text-heading); }
+ .cs-field__head { display: flex; gap: var(--spacing-xs); align-items: center; justify-content: space-between; height: 22px; }
+ .cs-pair { display: flex; gap: var(--spacing-xs); }
+ .cs-pair > * { flex: 1; min-width: 0; }
+-#console-backup-policy-form { margin-top: var(--spacing-xl); }
++#console-backup-policy-form { margin-block: var(--spacing-xl) 0; }
+ .cs-file-pick { display: grid; gap: var(--spacing-xs); justify-items: start; margin: var(--spacing-md) 0; }
+ .cs-file-pick .cs-actions { margin: 0; }
+ .cs-file-pick .cs-btn .cs-icon { width: 16px; height: 16px; margin-right: 4px; }
+@@ -1092,5 +1098,5 @@ a.cs-tab:hover { color: var(--color-text-heading); }
+ /* 05.03 · 07.03 파일 칸: 고른 파일 줄이 버튼 위(와이어) */
+ :is(#console-license-verify-card, #console-update-file-card) .cs-file-pick { gap: var(--spacing-lg); margin: 0; }
+ div:has(> .cs-tiles:last-child) + .cs-card--stack { margin-top: 0; }
+-:is(#console-license-verify-card, #console-update-file-card) .cs-file-pick .cs-help { order: -1; margin: 0; line-height: 22px; color: var(--color-text-neutral-strong); font-size: var(--font-size-md); }
++:is(#console-license-verify-card, #console-update-file-card) .cs-file-pick .cs-help { order: -1; margin: 0; line-height: 22px; color: var(--color-text-neutral-strong); font-size: var(--font-size-md); font-weight: 400; }
+ :is(#console-license-verify-card, #console-update-file-card) .cs-field { max-width: 432px; }
+
+
+From d328be1d1d5e40eb7f2921427527527f7c32579b Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 23:47:20 +0900
+Subject: [PATCH 3/4] =?UTF-8?q?docs:=20=EC=9A=B4=EC=98=81=EC=BD=98?=
+ =?UTF-8?q?=EC=86=94=20=EC=99=80=EC=9D=B4=EC=96=B4=20=EB=B0=B0=EC=B9=98=20?=
+ =?UTF-8?q?=EC=A0=95=ED=95=A9=EC=9D=84=20CHANGELOG=20=EC=97=90=20=EC=A0=81?=
+ =?UTF-8?q?=EB=8A=94=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)
+
+From 23785f68dea69be50acb0c726a74e20c51dbbd4a Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 23:57:18 +0900
+Subject: [PATCH 4/4] =?UTF-8?q?style(console):=20=EC=95=88=EB=82=B4=20?=
+ =?UTF-8?q?=C2=B7=20=EC=98=A4=EB=A5=98=20=C2=B7=20=EC=B0=BE=EC=9D=80=20?=
+ =?UTF-8?q?=EB=92=A4=20=EC=83=81=ED=83=9C=EC=9D=98=20=EB=8F=99=EC=9E=91=20?=
+ =?UTF-8?q?=EC=A4=84=20=EA=B0=84=EA=B2=A9=EC=9D=84=20=EA=B8=B0=EB=B3=B8=20?=
+ =?UTF-8?q?=EC=83=81=ED=83=9C=EC=99=80=20=EB=A7=9E=EC=B6=98=EB=8B=A4(02.04?=
+ =?UTF-8?q?=20=C2=B7=2002.05=20=C2=B7=2007.05)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/static/css/console.css b/app/static/css/console.css
+index 01560be63..13b933825 100644
+--- a/app/static/css/console.css
++++ b/app/static/css/console.css
+@@ -447,8 +447,9 @@ section[aria-labelledby="console-retention-applied"] + .cs-bar,
+ :is(#console-audit-export-body, #console-audit-file-body, #console-notices-body, #console-incidents-body, #console-bundle-body, #console-vendor-body) > .cs-bar { padding-top: calc(var(--spacing-2xl) + var(--spacing-md)); }
+ /* 02.05: 오류 자리(빈 칸) 앞뒤로 격자 간격 16 이 두 번 들어간다 */
+ .cs-form--grid > .cs-bar { padding-top: var(--spacing-xl); }
++.cs-form--grid > div:has(> .cs-error:not([hidden])) + .cs-bar { padding-top: calc(var(--spacing-xl) + var(--spacing-lg)); }
+ /* 02.04: 비어 있는 결과 칸의 간격 12 를 뺀다 */
+-.cs-role-editor + .cs-bar { padding-top: var(--spacing-6xl); }
++.cs-role-editor:has(> .cs-role-results:empty):has(> .cs-role-panel:empty) + .cs-bar { padding-top: var(--spacing-6xl); }
+ 
+ /* 표가 판 끝까지 닿는 화면(01.01): 와이어의 줄 여백 12 */
+ #console-overview-support + .cs-bar { padding-top: 11px; }
+@@ -1086,6 +1087,8 @@ a.cs-tab:hover { color: var(--color-text-heading); }
+ .cs-pair { display: flex; gap: var(--spacing-xs); }
+ .cs-pair > * { flex: 1; min-width: 0; }
+ #console-backup-policy-form { margin-block: var(--spacing-xl) 0; }
++#console-backup-policy-readonly,
++#console-backup-policy-status:not(:empty) { margin-top: var(--spacing-xl); }
+ .cs-file-pick { display: grid; gap: var(--spacing-xs); justify-items: start; margin: var(--spacing-md) 0; }
+ .cs-file-pick .cs-actions { margin: 0; }
+ .cs-file-pick .cs-btn .cs-icon { width: 16px; height: 16px; margin-right: 4px; }

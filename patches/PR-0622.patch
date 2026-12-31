@@ -1,0 +1,249 @@
+From 010a7d06548d283fb8adc372d82ebe5b51ddd3d3 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 02:10:18 +0900
+Subject: [PATCH 1/2] =?UTF-8?q?wip(console):=20=ED=8C=8C=EC=9D=BC=20?=
+ =?UTF-8?q?=EC=A0=80=EC=9E=A5=20=ED=91=9C=EC=8B=9C=20=EA=B3=A0=EC=A0=95?=
+ =?UTF-8?q?=EA=B3=BC=20=EA=B8=B0=EB=B3=B8=EA=B0=92=20=ED=97=88=EC=9A=A9=20?=
+ =?UTF-8?q?=EC=95=88=20=ED=95=A8=20(=EC=8B=9C=ED=97=98=20=EC=8B=A4?=
+ =?UTF-8?q?=ED=8C=A8=EB=A1=9C=20PR=20=EB=B3=B4=EB=A5=98)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/services/console/settings.py b/app/services/console/settings.py
+index 62512aa49..e8e8601e7 100644
+--- a/app/services/console/settings.py
++++ b/app/services/console/settings.py
+@@ -75,7 +75,8 @@ def section_defaults(name: str, tenant: str) -> dict[str, Any]:
+         return {
+             "reviewApproval": True,
+             "approverDefault": {"specialist": True, "resident": False},
+-            "channels": {"copy": True, "print": True, "export": True},
++            # 기획 03.03 기본값: 복사, 인쇄 허용, 파일 저장 허용 안 함
++            "channels": {"copy": True, "print": True, "export": False},
+             "approvedOnly": True,
+             "sourceUnverifiedBlock": False,
+             "qaEnabled": True,
+diff --git a/app/static/js/console/settings-channels.js b/app/static/js/console/settings-channels.js
+index add7f1ba5..9e8b822b6 100644
+--- a/app/static/js/console/settings-channels.js
++++ b/app/static/js/console/settings-channels.js
+@@ -87,7 +87,11 @@ export function startSettingsChannels() {
+             field('console-channel', t('console.channels.channel'),
+                 select('console-channel', CHANNELS.map((c) => [c, t(`console.review.${c}`)]), channel, (v) => { channel = v; render(); }, false)),
+             roles,
+-            field('console-channel-scope', t('console.channels.scope'),
++            // 설치 값에서 파일 저장이 꺼져 있으면 '허용 안 함'으로 보이기만 한다. 보내는 값(rules)은 저장 값 그대로
++            locked
++                ? field('console-channel-scope', t('console.channels.scope'),
++                    h('select', { class: 'cs-select cs-select--fixed', id: 'console-channel-scope', disabled: true }, h('option', {}, t('console.review.deny'))))
++                : field('console-channel-scope', t('console.channels.scope'),
+                 select('console-channel-scope', [['ALL', t('console.channels.scope_all')], ['SELECTED', t('console.channels.scope_selected')]],
+                     current.allowedScopes[0], (v) => { current.allowedScopes = [v]; render(); }, off), differs('allowedScopes')),
+             channel === 'copy'
+diff --git a/app/static/js/console/settings-review.js b/app/static/js/console/settings-review.js
+index c9266886c..619f093e4 100644
+--- a/app/static/js/console/settings-review.js
++++ b/app/static/js/console/settings-review.js
+@@ -99,7 +99,8 @@ export function startSettingsReview() {
+                     set((v) => { form.approverDefault.resident = bool(v); }), { disabled: off, label: t('console.review.resident') }),
+             ], { changed: changed((v) => v.approverDefault.resident), key: 'resident' }),
+             ...CHANNELS.map((channel) => row(t(`console.review.${channel}`), null, [
+-                radios(`channel-${channel}`, allowOptions(), locked ? false : form.channels[channel],
++                // 설치 값에서 파일 저장이 꺼져 있으면 '허용 안 함'으로 보이기만 한다. 저장 값(form)은 그대로 보낸다
++                radios(`channel-${channel}`, allowOptions(), locked || (channel === 'export' && exportLocked) ? false : form.channels[channel],
+                     set((v) => { form.channels[channel] = bool(v); }), { disabled: off || locked || (channel === 'export' && exportLocked), label: t(`console.review.${channel}`) }),
+                 locked && channel === 'export' ? h('span', { class: 'cs-help cs-help--warn', id: 'console-review-lock' }, t('console.review.lock')) : null,
+                 !locked && channel === 'export' && exportLocked ? h('span', { class: 'cs-help cs-help--warn', id: 'console-review-export-locked' }, t('console.channels.export_locked')) : null,
+diff --git a/tests/console/test_policy.py b/tests/console/test_policy.py
+index f5901fee3..916b0ff34 100644
+--- a/tests/console/test_policy.py
++++ b/tests/console/test_policy.py
+@@ -387,7 +387,7 @@ async def test_delegation_stays_on_while_auto_intake_is_on(
+ 
+ 
+ async def test_review_off_refuses_output_channels(
+-    client: AsyncClient, db_session: AsyncSession
++    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+ ) -> None:
+     """TEST-ADM-POL-03: 검토와 승인을 끈 상태에서 복사, 인쇄, 파일 허용 저장 거부"""
+     await people(db_session)
+@@ -425,7 +425,9 @@ async def test_review_off_refuses_output_channels(
+     reprocess = await put(client, "/review", body_of(shown, reprocessEnabled=False))
+     assert reprocess.status_code == 403
+ 
+-    # 복사 허용 · 인쇄 안 함 · 파일 허용 조합은 저장된다(UI 와 API 각각)
++    # 복사 허용 · 인쇄 안 함 · 파일 허용 조합은 저장된다(UI 와 API 각각).
++    # 파일 저장 기본값이 '허용 안 함'이라 켜려면 설치 값이 켜져 있어야 한다
++    monkeypatch.setattr(settings, "mediup_pdf_enabled", True)
+     saved = await save(
+         client,
+         "/review",
+@@ -1278,3 +1280,33 @@ async def test_review_export_locked_when_install_pdf_off(
+     monkeypatch.setattr(settings, "mediup_pdf_enabled", True)
+     turned = await save(client, "/review", qaEnabled=False, channels=on)
+     assert turned["value"]["channels"]["export"] is True
++
++
++async def test_file_save_default_and_stored_value_kept_when_install_off(
++    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    """03.03 기본값은 '복사, 인쇄 허용, 파일 저장 허용 안 함'. 설치 값에서 파일
++    저장이 꺼져 있어도 저장된 병원 설정 값은 보기와 저장으로 바뀌지 않는다"""
++    assert hospital.section_defaults(hospital.REVIEW, ORG)["channels"] == {
++        "copy": True,
++        "print": True,
++        "export": False,
++    }
++    await people(db_session)
++    assert (await login(client, "pol01")).status_code == 200
++    monkeypatch.setattr(settings, "mediup_pdf_enabled", True)
++    on = {"copy": True, "print": True, "export": True}
++    await save(client, "/review", qaEnabled=False, channels=on)
++
++    monkeypatch.setattr(settings, "mediup_pdf_enabled", False)
++    shown = await view(client, "/review")
++    assert shown["value"]["channels"]["export"] is True
++    await view(client, "/channels")
++    kept = await save(client, "/review", qaEnabled=False, sourceUnverifiedBlock=True)
++    assert kept["value"]["channels"]["export"] is True
++    assert kept["value"]["sourceUnverifiedBlock"] is True
++    draft = await db_session.scalar(
++        select(HospitalSettingDraft).where(HospitalSettingDraft.name == hospital.REVIEW)
++    )
++    assert draft is not None
++    assert draft.value["channels"]["export"] is True
+diff --git a/tests/e2e/test_console_flows.py b/tests/e2e/test_console_flows.py
+index 0b24dfbc1..f6f00389a 100644
+--- a/tests/e2e/test_console_flows.py
++++ b/tests/e2e/test_console_flows.py
+@@ -701,6 +701,7 @@ def test_export_channel_follows_install_setting(
+     ops.select_option("#console-channel", "export")
+     expect(ops.locator("#console-channel-export-locked")).to_have_text(locked)
+     expect(ops.locator("#console-channel-scope")).to_be_disabled()
++    expect(ops.locator("#console-channel-scope")).to_have_text("허용 안 함")
+     expect(ops.locator("#console-channel-purpose")).to_be_disabled()
+     ops.select_option("#console-channel", "print")
+     expect(ops.locator("#console-channel-export-locked")).to_have_count(0)
+@@ -739,6 +740,35 @@ def test_review_export_follows_install_setting(
+     expect(ops.locator("#console-review-export-locked")).to_have_text(locked)
+     expect(ops.locator("input[name=channel-export]").first).to_be_disabled()
+     expect(ops.locator("input[name=channel-print]").first).to_be_enabled()
++    ops.unroute_all(behavior="ignoreErrors")
++
++    # 저장 값이 '허용'이어도 설치 값이 꺼져 있으면 '허용 안 함'으로 보이고,
++    # 다른 값을 저장할 때 저장 값은 그대로 보낸다
++    def stored_on(route: Route) -> None:
++        if route.request.method == "PUT":
++            route.fulfill(json=held)
++            return
++        body = route.fetch().json()
++        body["value"] = {
++            **body["value"],
++            "channels": {**body["value"]["channels"], "export": True},
++        }
++        held.update(body)
++        route.fulfill(json=body)
++
++    held: dict[str, object] = {}
++    ops.route("**/api/v2/console/settings/review", stored_on)
++    ops.goto(server + "/console/settings/review")
++    expect(ops.locator("#console-review-export-locked")).to_have_text(locked)
++    expect(ops.locator("input[name=channel-export][value=false]")).to_be_checked()
++    expect(ops.locator("input[name=channel-export][value=false]")).to_be_disabled()
++    ops.locator("input[name=sourceBlock][value=true]").check()
++    with ops.expect_request(
++        lambda r: r.method == "PUT" and r.url.endswith("/settings/review")
++    ) as kept:
++        ops.click("[data-action=save]")
++    assert kept.value.post_data_json["channels"]["export"] is True
++    ops.unroute_all(behavior="ignoreErrors")
+ 
+     shown: dict[str, object] = {}
+ 
+
+
+From 9d341d4195af4f824346b082d801d11c84c464e2 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 03:27:40 +0900
+Subject: [PATCH 2/2] =?UTF-8?q?fix(console):=20=EC=84=A4=EC=B9=98=20?=
+ =?UTF-8?q?=EA=B0=92=EC=97=90=EC=84=9C=20=ED=8C=8C=EC=9D=BC=20=EC=A0=80?=
+ =?UTF-8?q?=EC=9E=A5=EC=9D=B4=20=EA=BA=BC=EC=A0=B8=20=EC=9E=88=EC=9C=BC?=
+ =?UTF-8?q?=EB=A9=B4=2003.03=20=C2=B7=2003.03a=20=EB=A5=BC=20'=ED=97=88?=
+ =?UTF-8?q?=EC=9A=A9=20=EC=95=88=20=ED=95=A8'=EC=9C=BC=EB=A1=9C=20?=
+ =?UTF-8?q?=ED=91=9C=EC=8B=9C?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+설치 값 MEDIUP_PDF_ENABLED 가 꺼져 있으면 03.03 ⑦ 파일 저장과 03.03a 파일
+저장 허용 범위를 '허용 안 함'으로 잠가 보인다. 표시만 바꾸고 저장 요청에는
+저장된 값을 그대로 보내 병원 설정 값이 바뀌지 않는다. 앞 커밋에서 바꿨던
+파일 저장 기본값은 '허용'으로 되돌렸다(설치 값이 먼저 막음).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/services/console/settings.py b/app/services/console/settings.py
+index e8e8601e7..62512aa49 100644
+--- a/app/services/console/settings.py
++++ b/app/services/console/settings.py
+@@ -75,8 +75,7 @@ def section_defaults(name: str, tenant: str) -> dict[str, Any]:
+         return {
+             "reviewApproval": True,
+             "approverDefault": {"specialist": True, "resident": False},
+-            # 기획 03.03 기본값: 복사, 인쇄 허용, 파일 저장 허용 안 함
+-            "channels": {"copy": True, "print": True, "export": False},
++            "channels": {"copy": True, "print": True, "export": True},
+             "approvedOnly": True,
+             "sourceUnverifiedBlock": False,
+             "qaEnabled": True,
+diff --git a/tests/console/test_policy.py b/tests/console/test_policy.py
+index 916b0ff34..a36e3e8b6 100644
+--- a/tests/console/test_policy.py
++++ b/tests/console/test_policy.py
+@@ -387,7 +387,7 @@ async def test_delegation_stays_on_while_auto_intake_is_on(
+ 
+ 
+ async def test_review_off_refuses_output_channels(
+-    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
++    client: AsyncClient, db_session: AsyncSession
+ ) -> None:
+     """TEST-ADM-POL-03: 검토와 승인을 끈 상태에서 복사, 인쇄, 파일 허용 저장 거부"""
+     await people(db_session)
+@@ -425,9 +425,7 @@ async def test_review_off_refuses_output_channels(
+     reprocess = await put(client, "/review", body_of(shown, reprocessEnabled=False))
+     assert reprocess.status_code == 403
+ 
+-    # 복사 허용 · 인쇄 안 함 · 파일 허용 조합은 저장된다(UI 와 API 각각).
+-    # 파일 저장 기본값이 '허용 안 함'이라 켜려면 설치 값이 켜져 있어야 한다
+-    monkeypatch.setattr(settings, "mediup_pdf_enabled", True)
++    # 복사 허용 · 인쇄 안 함 · 파일 허용 조합은 저장된다(UI 와 API 각각)
+     saved = await save(
+         client,
+         "/review",
+@@ -1282,16 +1280,11 @@ async def test_review_export_locked_when_install_pdf_off(
+     assert turned["value"]["channels"]["export"] is True
+ 
+ 
+-async def test_file_save_default_and_stored_value_kept_when_install_off(
++async def test_file_save_stored_value_kept_when_install_off(
+     client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+ ) -> None:
+-    """03.03 기본값은 '복사, 인쇄 허용, 파일 저장 허용 안 함'. 설치 값에서 파일
+-    저장이 꺼져 있어도 저장된 병원 설정 값은 보기와 저장으로 바뀌지 않는다"""
+-    assert hospital.section_defaults(hospital.REVIEW, ORG)["channels"] == {
+-        "copy": True,
+-        "print": True,
+-        "export": False,
+-    }
++    """03.03 · 03.03a: 설치 값에서 파일 저장이 꺼져 있어 '허용 안 함'으로 보여도
++    저장된 병원 설정 값은 보기와 저장으로 바뀌지 않는다"""
+     await people(db_session)
+     assert (await login(client, "pol01")).status_code == 200
+     monkeypatch.setattr(settings, "mediup_pdf_enabled", True)
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)

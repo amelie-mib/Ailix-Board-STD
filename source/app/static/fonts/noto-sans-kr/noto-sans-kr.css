@@ -1,0 +1,24 @@
+/* Noto Sans KR — SIL Open Font License 1.1
+ *
+ * © 2014-2021 Adobe. 전문은 같은 디렉터리의 OFL.txt. 함께 배포해야 한다.
+ * notofonts/noto-cjk 의 KR OTF 를 글자를 빼지 않고 WOFF2 로만 바꿨다. 폐쇄망에서도 같은
+ * 글자로 보이도록 설치된 글꼴(local)이나 외부 주소를 쓰지 않는다.
+ */
+@font-face {
+  font-family: 'Noto Sans KR';
+  font-weight: 400;
+  font-display: swap;
+  src: url('./NotoSansKR-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Noto Sans KR';
+  font-weight: 500;
+  font-display: swap;
+  src: url('./NotoSansKR-Medium.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Noto Sans KR';
+  font-weight: 700;
+  font-display: swap;
+  src: url('./NotoSansKR-Bold.woff2') format('woff2');
+}

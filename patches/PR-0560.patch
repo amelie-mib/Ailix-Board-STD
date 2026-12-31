@@ -1,0 +1,164 @@
+From 410f2f475def3c13cb291ee6b06bd1b0698073e8 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 02:41:51 +0900
+Subject: [PATCH 1/2] =?UTF-8?q?ci:=20=EB=96=A0=20=EC=9E=88=EB=8A=94=20?=
+ =?UTF-8?q?=EC=84=9C=EB=B2=84=EA=B0=80=20=ED=95=84=EC=9A=94=ED=95=9C=20?=
+ =?UTF-8?q?=EB=B8=8C=EB=9D=BC=EC=9A=B0=EC=A0=80=20=EC=8B=9C=ED=97=98=203?=
+ =?UTF-8?q?=EA=B0=9C=EB=A5=BC=20L2=20=EC=97=90=EC=84=9C=20=EB=8F=8C?=
+ =?UTF-8?q?=EB=A6=B0=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+12-22 PO 회신 14번. 건너뛴 시험이 있으면 실패로 본다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/.github/scripts/pick_e2e.py b/.github/scripts/pick_e2e.py
+index 419999e3f..d89238162 100644
+--- a/.github/scripts/pick_e2e.py
++++ b/.github/scripts/pick_e2e.py
+@@ -15,12 +15,15 @@
+ 
+ E2E = Path("tests/e2e")
+ FLOW = "test_basic_flow"
+-# 떠 있는 서버와 실제 엔진이 있어야 도는 옛 화면 시험. CI 에서 돌지 않는다
+-NEEDS_SERVER = {
++# 떠 있는 서버가 있어야 도는 시험. L2 의 server 작업이 server_e2e.py 로 따로 돌린다
++SERVER_ONLY = {
+     "test_clinician_auth",
+     "test_clinician_ui_base",
+-    "test_editing",
+     "test_frontend_requests",
++}
++# 실제 엔진까지 있어야 도는 옛 화면 시험. CI 에서 돌지 않는다
++NEEDS_SERVER = {
++    "test_editing",
+     "test_print",
+     "test_screens",
+ }
+@@ -73,7 +76,7 @@
+ 
+ def available() -> set[str]:
+     found = {p.stem for p in E2E.glob("test_*.py")}
+-    return found - NEEDS_SERVER - NIGHTLY
++    return found - SERVER_ONLY - NEEDS_SERVER - NIGHTLY
+ 
+ 
+ def pick(paths: list[str], have: set[str]) -> set[str]:
+diff --git a/.github/scripts/server_e2e.py b/.github/scripts/server_e2e.py
+new file mode 100644
+index 000000000..e13f9154e
+--- /dev/null
++++ b/.github/scripts/server_e2e.py
+@@ -0,0 +1,53 @@
++"""떠 있는 서버가 있어야 도는 브라우저 시험 3개를 합성 서버로 돌린다(L2)
++
++엔진은 부르지 않는다. 계정은 tests/e2e/clinician_seed.py 의 합성 의료진 계정이다.
++조건이 맞지 않으면 시험이 건너뛰어지므로 건너뛴 시험이 하나라도 있으면 실패로 본다.
++
++    uv run python .github/scripts/server_e2e.py junit.xml
++"""
++
++import os
++import subprocess
++import sys
++import tempfile
++import xml.etree.ElementTree as ET
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(ROOT))
++
++from tests.e2e.clinician_seed import PASSWORD  # noqa: E402
++from tests.e2e.clinician_server import clinician_server  # noqa: E402
++
++FILES = ("test_clinician_auth", "test_clinician_ui_base", "test_frontend_requests")
++LOGIN = "doc01"
++
++
++def main() -> int:
++    report = Path(sys.argv[1] if len(sys.argv) > 1 else "junit.xml").resolve()
++    with (
++        tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder,
++        clinician_server(Path(folder), extra={"CLINICIAN_UI_PREVIEW": "true"}) as base,
++    ):
++        env = {
++            **os.environ,
++            "E2E_BASE_URL": base,
++            "E2E_CLINICIAN_LOGIN": LOGIN,
++            "E2E_CLINICIAN_PASSWORD": PASSWORD,
++        }
++        code = subprocess.run(
++            [sys.executable, "-m", "pytest", "-q", "-rs", "-m", "e2e"]
++            + [f"--junitxml={report}"]
++            + [f"tests/e2e/{name}.py" for name in FILES],
++            cwd=ROOT,
++            env=env,
++            check=False,
++        ).returncode
++    skipped = len(ET.parse(report).findall(".//skipped"))
++    if skipped:
++        print(f"건너뛴 시험 {skipped}개: 서버 설정이나 계정을 확인")
++    return code or int(bool(skipped))
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/.github/workflows/v210-l2.yml b/.github/workflows/v210-l2.yml
+index 612ef68f7..6c15ab738 100644
+--- a/.github/workflows/v210-l2.yml
++++ b/.github/workflows/v210-l2.yml
+@@ -50,6 +50,21 @@ jobs:
+       - if: always()
+         run: python3 .github/scripts/summary.py "${{ matrix.file }}" junit.xml
+ 
++  server:
++    name: 떠 있는 서버 시험 (로그인 · 공통 부품 · 진입점)
++    runs-on: ubuntu-latest
++    timeout-minutes: 20
++    steps:
++      - uses: actions/checkout@v4
++      - uses: astral-sh/setup-uv@v6
++        with:
++          enable-cache: true
++      - run: uv sync --frozen --extra dev
++      - run: uv run playwright install --with-deps chromium
++      - run: uv run python .github/scripts/server_e2e.py junit.xml
++      - if: always()
++        run: python3 .github/scripts/summary.py "떠 있는 서버 시험" junit.xml
++
+   widths:
+     name: 화면 폭 1280 · 1600 · 1920
+     runs-on: ubuntu-latest
+
+
+From adf7e61eb0ef9df53b21a5cdcd384066e9f4fb65 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 02:49:38 +0900
+Subject: [PATCH 2/2] =?UTF-8?q?ci:=20=EC=84=9C=EB=B2=84=20=EC=8B=9C?=
+ =?UTF-8?q?=ED=97=98=20=EC=8A=A4=ED=81=AC=EB=A6=BD=ED=8A=B8=EA=B0=80=20?=
+ =?UTF-8?q?=EC=97=94=EC=A7=84=20=EC=A3=BC=EC=86=8C=20=EC=97=86=EC=9D=B4?=
+ =?UTF-8?q?=EB=8F=84=20=EC=95=B1=20=EC=84=A4=EC=A0=95=EC=9D=84=20=EC=9D=BD?=
+ =?UTF-8?q?=EA=B2=8C=20=ED=95=9C=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/.github/scripts/server_e2e.py b/.github/scripts/server_e2e.py
+index e13f9154e..2128e0d22 100644
+--- a/.github/scripts/server_e2e.py
++++ b/.github/scripts/server_e2e.py
+@@ -15,6 +15,8 @@
+ 
+ ROOT = Path(__file__).resolve().parents[2]
+ sys.path.insert(0, str(ROOT))
++# 심는 모듈이 앱 설정을 읽는다. 엔진 주소는 닿지 않는 값이다
++os.environ.setdefault("ENGINE_VENDOR_BASE_URL", "http://127.0.0.1:9")
+ 
+ from tests.e2e.clinician_seed import PASSWORD  # noqa: E402
+ from tests.e2e.clinician_server import clinician_server  # noqa: E402

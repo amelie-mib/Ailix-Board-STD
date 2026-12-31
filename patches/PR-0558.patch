@@ -1,0 +1,137 @@
+From 2d864731f40d2d93911b781b29f80a9a5d0cf5a4 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 02:34:39 +0900
+Subject: [PATCH] =?UTF-8?q?fix(console):=20=EA=B3=B5=EC=A7=80=20=ED=99=94?=
+ =?UTF-8?q?=EB=A9=B4=EC=9D=84=20=EC=97=B4=20=EC=88=98=20=EC=97=86=EB=8A=94?=
+ =?UTF-8?q?=20=EA=B3=84=EC=A0=95=EC=97=90=EB=8A=94=20'=EA=B3=B5=EC=A7=80?=
+ =?UTF-8?q?=20=EA=B4=80=EB=A6=AC'=20=EB=A7=81=ED=81=AC=20=EB=8C=80?=
+ =?UTF-8?q?=EC=8B=A0=20=EC=95=88=EB=82=B4=EB=A5=BC=20=EB=B3=B4=EC=9D=B8?=
+ =?UTF-8?q?=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+12-22 PO 회신 10-다. ADM 07.02, 07.04.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/i18n/en.json b/app/i18n/en.json
+index 96193aa87..03be5ee9b 100644
+--- a/app/i18n/en.json
++++ b/app/i18n/en.json
+@@ -4497,6 +4497,7 @@
+   "console.restore.notice_done": "I notified clinicians of the service interruption.",
+   "console.restore.notice_text": "Example: The service will pause from (time) for system restore work. Save any unsaved review work beforehand.",
+   "console.restore.notice_link": "Notices",
++  "console.restore.notice_operator": "Operators post notices to clinicians.",
+   "console.restore.method_title": "Restore method",
+   "console.restore.m_audit": "Audit records",
+   "console.restore.m_audit_value": "Excluded from the restore; the restore event is appended to the current records",
+diff --git a/app/i18n/ko.json b/app/i18n/ko.json
+index 5d0c4dc1a..35c8712c1 100644
+--- a/app/i18n/ko.json
++++ b/app/i18n/ko.json
+@@ -4399,6 +4399,7 @@
+   "console.restore.notice_done": "의료진에게 서비스 중단을 안내했습니다.",
+   "console.restore.notice_text": "안내 예: 시스템 복구 작업으로 (시각)부터 서비스를 일시 중단합니다. 저장하지 않은 확인 내용은 미리 저장해 주세요.",
+   "console.restore.notice_link": "공지 관리",
++  "console.restore.notice_operator": "의료진 공지는 운영자가 올립니다.",
+   "console.restore.method_title": "복구 방식",
+   "console.restore.m_audit": "감사 기록",
+   "console.restore.m_audit_value": "복구 대상에서 제외하고 복구 이벤트를 현재 기록에 덧붙임",
+diff --git a/app/static/js/console/system.js b/app/static/js/console/system.js
+index 811b154ec..aae1e2ca9 100644
+--- a/app/static/js/console/system.js
++++ b/app/static/js/console/system.js
+@@ -213,6 +213,14 @@ function fileBody(state, approval) {
+     };
+ }
+ 
++/** 07.02 · 07.04 의료진 공지: 08.03 을 열 수 있는 계정에는 '공지 관리' 링크, 그 밖에는 누가 올리는지만(12-22 PO) */
++function noticeLine(textKey) {
++    const href = page('/console/support/notices');
++    return canOpen(href)
++        ? h('p', { class: 'cs-note', id: 'console-notice-line' }, t(textKey), ' ', textLink(t('console.restore.notice_link'), href))
++        : h('p', { class: 'cs-note', id: 'console-notice-line' }, t('console.restore.notice_operator'));
++}
++
+ // ---------------------------------------------------------------- 05.03
+ 
+ export function startLicense() {
+@@ -817,7 +825,7 @@ export function startRestore() {
+                 field('console-restore-approval', 'console.restore.approval', approval),
+                 field('console-restore-pre', 'console.restore.pre_backup', pre, 'console.restore.pre_help')),
+             h('p', { class: 'cs-note', id: 'console-restore-impact-count' }, t('console.restore.impact', { a: n.approvalsAfter, j: n.jobsAfter, d: n.deletionsAfter })),
+-            h('p', { class: 'cs-note' }, t('console.restore.notice_text'), ' ', textLink(t('console.restore.notice_link'), page('/console/support/notices'))),
++            noticeLine('console.restore.notice_text'),
+             status,
+             h('div', { class: 'cs-bar', id: 'console-restore-actions' },
+                 h('div', { class: 'cs-bar__end' },
+@@ -1045,7 +1053,7 @@ export function startUpdateApply() {
+                 field('console-update-apply-pre', 'console.update_apply.pre_backup', pre),
+                 field('console-update-apply-engine', 'console.update_apply.engine_backup', engine, 'console.update_apply.engine_help'),
+                 field('console-update-apply-model', 'console.update_apply.r_model', model, 'console.update_apply.model_help')),
+-            h('p', { class: 'cs-note' }, t('console.update_apply.notice_text'), ' ', textLink(t('console.restore.notice_link'), page('/console/support/notices'))),
++            noticeLine('console.update_apply.notice_text'),
+             section('console-update-apply-versions', 'console.update_apply.versions_title', infoTable('console-update-apply-version-table', [
+                 ['console.update_apply.r_app', v.current.app],
+                 ['console.update_apply.r_engine', v.current.engine || t('console.license.st_unknown')],
+diff --git a/tests/e2e/test_console_flows.py b/tests/e2e/test_console_flows.py
+index 204bc32bb..755c12e59 100644
+--- a/tests/e2e/test_console_flows.py
++++ b/tests/e2e/test_console_flows.py
+@@ -1,5 +1,6 @@
+ """운영콘솔 편집 화면의 입력과 화면 이동을 합성 계정으로 확인한다."""
+ 
++import re
+ from collections.abc import Iterator
+ 
+ import pytest
+@@ -748,6 +749,28 @@ def run(route: Route) -> None:
+     expect(ops.locator(".cs-dialog")).to_contain_text("1건을 완전히 삭제합니다.")
+ 
+ 
++def notice_line_follows_the_account(page: Page) -> None:
++    """12-22 PO: 08.03 을 열 수 있으면 '공지 관리' 링크, 아니면 안내 문장만"""
++    line = page.locator("#console-notice-line")
++    expect(line.get_by_role("link")).to_have_attribute(
++        "href", re.compile(r"/console/support/notices")
++    )
++
++    def narrow(route: Route) -> None:
++        found = route.fetch()
++        body = found.text().replace(
++            'data-closed=""', 'data-closed="/console/support/notices"'
++        )
++        route.fulfill(response=found, body=body)
++
++    page.route(page.url, narrow)
++    page.reload()
++    expect(line).to_have_text("의료진 공지는 운영자가 올립니다.")
++    expect(page.locator("#console-screen a[href*='support/notices']")).to_have_count(0)
++    page.unroute(page.url)
++    page.reload()
++
++
+ def test_restore_asks_before_running_and_two_person_needs_approval(
+     server: str, ops: Page
+ ) -> None:
+@@ -781,6 +804,7 @@ def start(route: Route) -> None:
+     ops.route(api + "operations", start)
+     url = server + "/console/system/restore?backup=B-001"
+     ops.goto(url)
++    notice_line_follows_the_account(ops)
+     # ⑦-1 확인 칸 둘(와이어 문구)과 승인 번호 · 백업이 모두 있어야 열린다
+     go = ops.locator("#console-restore-go")
+     expect(ops.locator("#console-restore-checks input[type=checkbox]")).to_have_count(2)
+@@ -872,6 +896,7 @@ def start(route: Route) -> None:
+ 
+     ops.route(api + "operations", start)
+     ops.goto(server + "/console/system/update/apply?package=V-1")
++    notice_line_follows_the_account(ops)
+     steps = ops.locator("#console-update-apply-steps-card")
+     expect(steps.locator("input[type=checkbox]")).to_have_count(2)
+     expect(steps).to_contain_text("적용 전 백업을 확인했습니다.")
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)

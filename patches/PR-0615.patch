@@ -1,0 +1,198 @@
+From 0f69b845c50b6fe38e3fcb6339aa141148b95fb2 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 00:53:09 +0900
+Subject: [PATCH] =?UTF-8?q?fix(console):=20=EC=84=A4=EC=B9=98=20=EA=B0=92?=
+ =?UTF-8?q?=EC=97=90=EC=84=9C=20=ED=8C=8C=EC=9D=BC=20=EC=A0=80=EC=9E=A5?=
+ =?UTF-8?q?=EC=9D=B4=20=EA=BA=BC=EC=A0=B8=20=EC=9E=88=EC=9C=BC=EB=A9=B4=20?=
+ =?UTF-8?q?03.03=20=ED=8C=8C=EC=9D=BC=20=EC=A0=80=EC=9E=A5=20=ED=97=88?=
+ =?UTF-8?q?=EC=9A=A9=20=EC=9E=A0=EA=B8=88?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+설치 값 MEDIUP_PDF_ENABLED 가 꺼져 있으면 승인과 결과 활용 화면의 파일 저장
+허용 칸을 잠그고 03.03a 와 같은 문구를 보인다. 파일 저장 허용을 새로 켜는
+저장은 422 EXPORT_NOT_INSTALLED 로 거절한다. 조회 응답 install 에
+exportInstalled 를 더했다. 날짜가 바뀌면 깨지던 엔진 라이선스 타일 시험을
+날짜와 무관하게 고쳤다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/api/v2/console_policy.py b/app/api/v2/console_policy.py
+index 39722acf1..cf3959064 100644
+--- a/app/api/v2/console_policy.py
++++ b/app/api/v2/console_policy.py
+@@ -369,6 +369,7 @@ async def review_view(db: DB, actor: ConsoleActor) -> dict[str, Any]:
+     view["install"] = {
+         "chatEnabled": chat_enabled(),
+         "reprocessEnabled": reprocess_enabled(),
++        "exportInstalled": settings.mediup_pdf_enabled,
+     }
+     return view
+ 
+@@ -417,6 +418,13 @@ async def save_review(body: ReviewIn, actor: PolicyEditor, db: DB) -> Response:
+             {"field": "reprocessEnabled"},
+         )
+     before = await policy.effective(db, actor.tenant, hospital.REVIEW)
++    # 설치 값에서 파일 저장이 꺼져 있으면 파일 저장 허용을 새로 켤 수 없다
++    if (
++        not settings.mediup_pdf_enabled
++        and channels["export"]
++        and not (before.get("channels") or {}).get("export")
++    ):
++        raise invalid("EXPORT_NOT_INSTALLED", EXPORT_LOCKED, "channels")
+     if chat_enabled():
+         qa, doc_select = body.qaEnabled, body.qaDocSelect
+     else:
+diff --git a/app/api/v2/schemas/console_policy.py b/app/api/v2/schemas/console_policy.py
+index a7467874c..9b082ca4f 100644
+--- a/app/api/v2/schemas/console_policy.py
++++ b/app/api/v2/schemas/console_policy.py
+@@ -62,6 +62,7 @@ class AccessResponse(SectionView):
+ class ReviewInstall(ConsoleModel):
+     chatEnabled: bool
+     reprocessEnabled: bool
++    exportInstalled: bool
+ 
+ 
+ class ReviewResponse(SectionView):
+diff --git a/app/static/js/console/settings-review.js b/app/static/js/console/settings-review.js
+index 6191ff08b..c9266886c 100644
+--- a/app/static/js/console/settings-review.js
++++ b/app/static/js/console/settings-review.js
+@@ -87,6 +87,8 @@ export function startSettingsReview() {
+     function rows() {
+         const off = !view.can.edit;
+         const locked = !form.reviewApproval;
++        // 설치 값에서 파일 저장이 꺼져 있으면 파일 저장 허용은 보기만 한다
++        const exportLocked = view.install.exportInstalled === false;
+         const set = (fn) => (value) => { fn(value); render(); };
+         const list = [
+             row(t('console.review.approval'), t('console.review.approval_desc'),
+@@ -98,8 +100,9 @@ export function startSettingsReview() {
+             ], { changed: changed((v) => v.approverDefault.resident), key: 'resident' }),
+             ...CHANNELS.map((channel) => row(t(`console.review.${channel}`), null, [
+                 radios(`channel-${channel}`, allowOptions(), locked ? false : form.channels[channel],
+-                    set((v) => { form.channels[channel] = bool(v); }), { disabled: off || locked, label: t(`console.review.${channel}`) }),
++                    set((v) => { form.channels[channel] = bool(v); }), { disabled: off || locked || (channel === 'export' && exportLocked), label: t(`console.review.${channel}`) }),
+                 locked && channel === 'export' ? h('span', { class: 'cs-help cs-help--warn', id: 'console-review-lock' }, t('console.review.lock')) : null,
++                !locked && channel === 'export' && exportLocked ? h('span', { class: 'cs-help cs-help--warn', id: 'console-review-export-locked' }, t('console.channels.export_locked')) : null,
+             ], { changed: changed((v) => v.reviewApproval && v.channels[channel]), key: `channels.${channel}` })),
+         ];
+         list.push(
+diff --git a/tests/console/test_policy.py b/tests/console/test_policy.py
+index 48f6af483..f5901fee3 100644
+--- a/tests/console/test_policy.py
++++ b/tests/console/test_policy.py
+@@ -395,7 +395,11 @@ async def test_review_off_refuses_output_channels(
+     shown = await view(client, "/review")
+     assert shown["neverApplied"] is True
+     # 같은 문서 다시 처리는 설치 팩이 없어도 기본 사용(Figma 03.03 ⑱, 의료진 Q-C45)
+-    assert shown["install"] == {"chatEnabled": False, "reprocessEnabled": True}
++    assert shown["install"] == {
++        "chatEnabled": False,
++        "reprocessEnabled": True,
++        "exportInstalled": False,
++    }
+     bad = await put(
+         client,
+         "/review",
+@@ -1243,3 +1247,34 @@ async def send(**export: Any) -> Any:
+     assert ok.status_code == 200, ok.text
+     saved = next(r for r in ok.json()["channelRules"] if r["channel"] == "export")
+     assert saved["purposeRequired"] == "REQUIRED"
++
++
++async def test_review_export_locked_when_install_pdf_off(
++    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    """03.03: 설치 값에서 파일 저장이 꺼져 있으면 파일 저장 허용을 켜는 저장을
++    서버가 거절한다. 켜져 있으면 바꾸고 저장할 수 있다"""
++    await people(db_session)
++    assert (await login(client, "pol01")).status_code == 200
++    monkeypatch.setattr(settings, "mediup_pdf_enabled", True)
++    off = {"copy": True, "print": True, "export": False}
++    on = {"copy": True, "print": True, "export": True}
++    saved = await save(client, "/review", qaEnabled=False, channels=off)
++    assert saved["install"]["exportInstalled"] is True
++    assert saved["value"]["channels"]["export"] is False
++
++    monkeypatch.setattr(settings, "mediup_pdf_enabled", False)
++    shown = await view(client, "/review")
++    assert shown["install"]["exportInstalled"] is False
++    refused = await put(client, "/review", body_of(shown, qaEnabled=False, channels=on))
++    assert refused.status_code == 422
++    body = refused.json()["error"]
++    assert body["code"] == "EXPORT_NOT_INSTALLED"
++    assert body["message"] == "설치 설정에서 파일 저장이 꺼져 있어 바꿀 수 없습니다."
++    # 파일 저장 값을 그대로 두면 다른 값은 저장된다
++    kept = await save(client, "/review", qaEnabled=False, channels=off)
++    assert kept["value"]["channels"]["export"] is False
++
++    monkeypatch.setattr(settings, "mediup_pdf_enabled", True)
++    turned = await save(client, "/review", qaEnabled=False, channels=on)
++    assert turned["value"]["channels"]["export"] is True
+diff --git a/tests/e2e/test_console_flows.py b/tests/e2e/test_console_flows.py
+index 7142e37e0..688a46d07 100644
+--- a/tests/e2e/test_console_flows.py
++++ b/tests/e2e/test_console_flows.py
+@@ -727,6 +727,48 @@ def installed(route: Route) -> None:
+     assert console_errors == []
+ 
+ 
++def test_review_export_follows_install_setting(
++    server: str, ops: Page, console_errors: list[str]
++) -> None:
++    """03.03: 설치 값에서 파일 저장이 꺼져 있으면 파일 저장 허용이 잠기고 문구를
++    보인다. 켜져 있으면 바꾸고 저장 요청을 보낸다"""
++    locked = "설치 설정에서 파일 저장이 꺼져 있어 바꿀 수 없습니다."
++    ops.goto(server + "/console/settings/review")
++    expect(ops.locator("#console-review-export-locked")).to_have_text(locked)
++    expect(ops.locator("input[name=channel-export]").first).to_be_disabled()
++    expect(ops.locator("input[name=channel-print]").first).to_be_enabled()
++
++    shown: dict[str, object] = {}
++
++    def installed(route: Route) -> None:
++        if route.request.method == "PUT":
++            sent = route.request.post_data_json
++            route.fulfill(json={**shown, "value": {**shown["value"], **sent}})  # type: ignore[dict-item]
++            return
++        body = route.fetch().json()
++        body["install"] = {**body["install"], "exportInstalled": True}
++        body["value"] = {
++            **body["value"],
++            "channels": {**body["value"]["channels"], "export": False},
++        }
++        shown.update(body)
++        route.fulfill(json=body)
++
++    ops.route("**/api/v2/console/settings/review", installed)
++    ops.goto(server + "/console/settings/review")
++    expect(ops.locator("#console-review-export-locked")).to_have_count(0)
++    choice = ops.locator("input[name=channel-export][value=true]")
++    expect(choice).to_be_enabled()
++    choice.check()
++    with ops.expect_request(
++        lambda r: r.method == "PUT" and r.url.endswith("/settings/review")
++    ) as request:
++        ops.click("[data-action=save]")
++    assert request.value.post_data_json["channels"]["export"] is True
++    ops.unroute_all(behavior="ignoreErrors")
++    assert console_errors == []
++
++
+ def test_delete_run_sends_reason_and_password(server: str, ops: Page) -> None:
+     """03.08a ⑮: 완전 삭제 실행은 사유와 비밀번호를 확인한 뒤 보낸다"""
+     detail = {
+@@ -1362,5 +1404,6 @@ def valid(route: Route) -> None:
+     ops.route("**/console/license*", valid)
+     ops.goto(server + "/console/health/license")
+     tile = ops.locator(".cs-tile").filter(has_text="엔진 라이선스")
+-    expect(tile).to_contain_text("마지막 조회 22:37")
++    # 오늘이 아니면 날짜가 함께 붙는다(12-22 22:37)
++    expect(tile).to_contain_text(re.compile(r"마지막 조회 (12-22 )?22:37"))
+     expect(tile).not_to_contain_text("아직 조회하지 못했습니다")
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal), docs/api-map.md (internal)

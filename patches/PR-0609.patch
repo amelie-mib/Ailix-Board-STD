@@ -1,0 +1,234 @@
+From 05fdb6ff8d8d0c06bb988ee0f685f0f319269c9b Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 23:33:58 +0900
+Subject: [PATCH] =?UTF-8?q?fix(console):=20=EC=84=A4=EC=B9=98=20=EA=B0=92?=
+ =?UTF-8?q?=EC=97=90=EC=84=9C=20=ED=8C=8C=EC=9D=BC=20=EC=A0=80=EC=9E=A5?=
+ =?UTF-8?q?=EC=9D=B4=20=EA=BA=BC=EC=A0=B8=20=EC=9E=88=EC=9C=BC=EB=A9=B4=20?=
+ =?UTF-8?q?03.03a=20=ED=8C=8C=EC=9D=BC=20=EC=A0=80=EC=9E=A5=20=EC=B1=84?=
+ =?UTF-8?q?=EB=84=90=20=EC=9E=A0=EA=B8=88?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+설치 값 MEDIUP_PDF_ENABLED 가 꺼져 있으면 출력 채널 권한 화면의 파일 저장
+채널 칸을 잠그고 '설치 설정에서 파일 저장이 꺼져 있어 바꿀 수 없습니다.'를
+보인다. 파일 저장 규칙을 바꾸는 저장 요청은 422 EXPORT_NOT_INSTALLED 로
+거절한다. 조회 응답에 exportInstalled 를 더했다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/api/v2/console_policy.py b/app/api/v2/console_policy.py
+index ad023cc8d..39722acf1 100644
+--- a/app/api/v2/console_policy.py
++++ b/app/api/v2/console_policy.py
+@@ -492,9 +492,14 @@ async def channels_view(db: DB, actor: ConsoleActor) -> dict[str, Any]:
+     view["reviewApproval"] = review["reviewApproval"] is True
+     view["channelsAllowed"] = review["channels"]
+     view["downloadTtlHours"] = policy.download_ttl_hours()
++    # 설치 값(MEDIUP_PDF_ENABLED)이 꺼져 있으면 파일 저장 채널은 바꿀 수 없다
++    view["exportInstalled"] = settings.mediup_pdf_enabled
+     return view
+ 
+ 
++EXPORT_LOCKED = "설치 설정에서 파일 저장이 꺼져 있어 바꿀 수 없습니다."
++
++
+ @router.get("/channels", response_model=ChannelsResponse)
+ async def get_channels(actor: Reader, db: DB) -> Response:
+     return reply(await channels_view(db, actor))
+@@ -538,6 +543,12 @@ async def save_channels(body: ChannelsIn, actor: PolicyEditor, db: DB) -> Respon
+         }
+         if rule.channel != "copy":
+             entry["purpose"] = rule.purposeRequired or "OFF"
++        if rule.channel == "export" and not settings.mediup_pdf_enabled:
++            before = value.get("export") or {}
++            if entry["scope"] != before.get("scope", "ALL") or entry[
++                "purpose"
++            ] != before.get("purpose", "OFF"):
++                raise invalid("EXPORT_NOT_INSTALLED", EXPORT_LOCKED, "channelRules")
+         value[rule.channel] = entry
+     changes = await store_draft(
+         db, actor, hospital.CHANNELS, value, body.expectedVersion, body.requestId
+diff --git a/app/api/v2/schemas/console_policy.py b/app/api/v2/schemas/console_policy.py
+index c65b6d66b..a7467874c 100644
+--- a/app/api/v2/schemas/console_policy.py
++++ b/app/api/v2/schemas/console_policy.py
+@@ -90,6 +90,7 @@ class ChannelsResponse(SectionView):
+     reviewApproval: bool
+     channelsAllowed: dict[str, bool]
+     downloadTtlHours: int
++    exportInstalled: bool
+ 
+ 
+ class PasswordPolicy(ConsoleModel):
+diff --git a/app/i18n/en.json b/app/i18n/en.json
+index 67c02a7e3..3d585b9f9 100644
+--- a/app/i18n/en.json
++++ b/app/i18n/en.json
+@@ -1024,6 +1024,7 @@
+   "console.channels.patient_header": "Every page header of prints and saved files includes the patient name, date of birth and registration number (when present).",
+   "console.channels.separate": "Copy and file save use their own channel settings.",
+   "console.channels.ttl": "File save download links work for {n} hours after they are made (product default).",
++  "console.channels.export_locked": "File saving is turned off in the installation settings, so this cannot be changed.",
+   "console.channels.err_approval_off": "Approval is off, so output channels cannot be allowed. Turn approval on first in Review, approval and output.",
+   "console.channels.err_roles_load": "Couldn't load this setting. Saved values have not changed. Please try again.",
+   "console.session.title": "Sign-in, sessions and file intake",
+diff --git a/app/i18n/ko.json b/app/i18n/ko.json
+index 12d670053..f3ec7a153 100644
+--- a/app/i18n/ko.json
++++ b/app/i18n/ko.json
+@@ -926,6 +926,7 @@
+   "console.channels.patient_header": "인쇄와 파일 저장의 모든 쪽 머리말에 환자 이름, 생년월일, 등록번호(있을 때)가 들어갑니다.",
+   "console.channels.separate": "복사와 파일 저장은 별도 채널 설정을 적용합니다.",
+   "console.channels.ttl": "파일 저장의 다운로드 링크는 만든 뒤 {n}시간 동안 쓸 수 있습니다(제품 기본값).",
++  "console.channels.export_locked": "설치 설정에서 파일 저장이 꺼져 있어 바꿀 수 없습니다.",
+   "console.channels.err_approval_off": "승인 기능이 꺼져 있어 출력 채널을 허용할 수 없습니다. 승인과 결과 활용 화면에서 승인 기능을 먼저 켜 주세요.",
+   "console.channels.err_roles_load": "이 설정을 불러오지 못했습니다. 저장된 값은 바뀌지 않았습니다. 다시 시도해 주세요.",
+   "console.session.title": "로그인, 세션, 파일 접수",
+diff --git a/app/static/js/console/policy-ui.js b/app/static/js/console/policy-ui.js
+index 22834426f..6c5c0dd47 100644
+--- a/app/static/js/console/policy-ui.js
++++ b/app/static/js/console/policy-ui.js
+@@ -375,6 +375,7 @@ export function problemText(item, fallback, extra = {}) {
+     case 'POLICY_INVALID_COMBINATION': return t('console.review.lock');
+     case 'ROLE_NOT_ELIGIBLE': return t('console.review.err_role');
+     case 'APPROVAL_OFF': return t('console.channels.err_approval_off');
++    case 'EXPORT_NOT_INSTALLED': return t('console.channels.export_locked');
+     case 'LAST_ADMIN_LOCKOUT': return t('console.session.err_last_admin');
+     case 'TWO_PERSON_MANAGERS': return t('console.session.err_two_person_managers');
+     case 'DELEGATION_REQUIRED': return t('console.scope.err_delegation');
+diff --git a/app/static/js/console/settings-channels.js b/app/static/js/console/settings-channels.js
+index 3e128ad46..add7f1ba5 100644
+--- a/app/static/js/console/settings-channels.js
++++ b/app/static/js/console/settings-channels.js
+@@ -76,7 +76,9 @@ export function startSettingsChannels() {
+     };
+ 
+     function form() {
+-        const off = !view.can.edit || !view.reviewApproval;
++        // 설치 값에서 파일 저장이 꺼져 있으면 파일 저장 채널은 보기만 한다
++        const locked = channel === 'export' && view.exportInstalled === false;
++        const off = !view.can.edit || !view.reviewApproval || locked;
+         const current = rule();
+         // ② 허용 역할은 의료진 고정. 값만 보이고 펼치거나 바꿀 수 없다
+         const roles = field('console-channel-roles', t('console.channels.roles'),
+@@ -92,7 +94,8 @@ export function startSettingsChannels() {
+                 ? null
+                 : field('console-channel-purpose', t('console.channels.purpose'),
+                     select('console-channel-purpose', [['REQUIRED', t('console.channels.purpose_required')], ['OPTIONAL', t('console.channels.purpose_optional')], ['OFF', t('console.channels.purpose_off')]],
+-                        current.purposeRequired || 'OFF', (v) => { current.purposeRequired = v; render(); }, off), differs('purposeRequired')));
++                        current.purposeRequired || 'OFF', (v) => { current.purposeRequired = v; render(); }, off), differs('purposeRequired')),
++            locked ? h('p', { class: 'cs-help cs-help--warn', id: 'console-channel-export-locked' }, t('console.channels.export_locked')) : null);
+     }
+ 
+     function status() {
+diff --git a/tests/console/test_policy.py b/tests/console/test_policy.py
+index 41445384b..48f6af483 100644
+--- a/tests/console/test_policy.py
++++ b/tests/console/test_policy.py
+@@ -1194,3 +1194,52 @@ async def test_upload_grace_is_hidden_until_clinician_upload_uses_it(
+     assert out.json()["error"]["message"] == "0분에서 30분 사이로 입력해 주세요."
+     await save(client, "/session", uploadGraceMin=5)
+     assert (await view(client, "/session"))["value"]["uploadGraceMin"] == 5
++
++
++async def test_export_channel_locked_when_install_pdf_off(
++    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    """03.03a: 설치 값에서 파일 저장이 꺼져 있으면 파일 저장 채널은 잠기고 서버도
++    바꾸는 요청을 거절한다. 켜져 있으면 바꾸고 저장할 수 있다"""
++    await people(db_session)
++    assert (await login(client, "pol01")).status_code == 200
++
++    async def send(**export: Any) -> Any:
++        current = await view(client, "/channels")
++        return await put(
++            client,
++            "/channels",
++            {
++                "channelRules": [
++                    {"channel": "print", "allowedScopes": ["ALL"]},
++                    {"channel": "export", "allowedScopes": ["ALL"], **export},
++                ],
++                "expectedVersion": current["version"],
++                "requestId": str(uuid4()),
++            },
++        )
++
++    monkeypatch.setattr(settings, "mediup_pdf_enabled", False)
++    shown = await view(client, "/channels")
++    assert shown["exportInstalled"] is False
++    was = next(r for r in shown["channelRules"] if r["channel"] == "export")
++    assert was["purposeRequired"] != "REQUIRED"
++    refused = await send(purposeRequired="REQUIRED")
++    assert refused.status_code == 422
++    body = refused.json()["error"]
++    assert body["code"] == "EXPORT_NOT_INSTALLED"
++    assert body["message"] == "설치 설정에서 파일 저장이 꺼져 있어 바꿀 수 없습니다."
++    scope = await send(allowedScopes=["SELECTED"])
++    assert scope.json()["error"]["code"] == "EXPORT_NOT_INSTALLED"
++    # 파일 저장 값을 그대로 두면 다른 채널은 저장된다
++    same = await send(purposeRequired=was["purposeRequired"])
++    assert same.status_code == 200, same.text
++    kept = next(r for r in same.json()["channelRules"] if r["channel"] == "export")
++    assert kept["purposeRequired"] == was["purposeRequired"]
++
++    monkeypatch.setattr(settings, "mediup_pdf_enabled", True)
++    assert (await view(client, "/channels"))["exportInstalled"] is True
++    ok = await send(purposeRequired="REQUIRED")
++    assert ok.status_code == 200, ok.text
++    saved = next(r for r in ok.json()["channelRules"] if r["channel"] == "export")
++    assert saved["purposeRequired"] == "REQUIRED"
+diff --git a/tests/e2e/test_console_flows.py b/tests/e2e/test_console_flows.py
+index fdce42c3b..7142e37e0 100644
+--- a/tests/e2e/test_console_flows.py
++++ b/tests/e2e/test_console_flows.py
+@@ -688,6 +688,45 @@ def test_fixed_values_are_shown_without_controls(server: str, ops: Page) -> None
+     )
+ 
+ 
++def test_export_channel_follows_install_setting(
++    server: str, ops: Page, console_errors: list[str]
++) -> None:
++    """03.03a: 설치 값에서 파일 저장이 꺼져 있으면 파일 저장 채널은 잠기고 문구를
++    보인다. 켜져 있으면 바꾸고 저장 요청을 보낸다"""
++    locked = "설치 설정에서 파일 저장이 꺼져 있어 바꿀 수 없습니다."
++    ops.goto(server + "/console/settings/channels")
++    expect(ops.locator("#console-channel-scope")).to_be_enabled()
++    ops.select_option("#console-channel", "export")
++    expect(ops.locator("#console-channel-export-locked")).to_have_text(locked)
++    expect(ops.locator("#console-channel-scope")).to_be_disabled()
++    expect(ops.locator("#console-channel-purpose")).to_be_disabled()
++    ops.select_option("#console-channel", "print")
++    expect(ops.locator("#console-channel-export-locked")).to_have_count(0)
++
++    def installed(route: Route) -> None:
++        if route.request.method == "PUT":
++            route.fulfill(json={})
++            return
++        body = route.fetch().json()
++        route.fulfill(json={**body, "exportInstalled": True})
++
++    ops.route("**/api/v2/console/settings/channels", installed)
++    ops.goto(server + "/console/settings/channels")
++    ops.select_option("#console-channel", "export")
++    expect(ops.locator("#console-channel-export-locked")).to_have_count(0)
++    expect(ops.locator("#console-channel-purpose")).to_be_enabled()
++    ops.select_option("#console-channel-purpose", "REQUIRED")
++    with ops.expect_request(
++        lambda r: r.method == "PUT" and r.url.endswith("/settings/channels")
++    ) as request:
++        ops.click("[data-action=save]")
++    rules = request.value.post_data_json["channelRules"]
++    ops.unroute_all(behavior="ignoreErrors")
++    export = next(r for r in rules if r["channel"] == "export")
++    assert export["purposeRequired"] == "REQUIRED"
++    assert console_errors == []
++
++
+ def test_delete_run_sends_reason_and_password(server: str, ops: Page) -> None:
+     """03.08a ⑮: 완전 삭제 실행은 사유와 비밀번호를 확인한 뒤 보낸다"""
+     detail = {
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal), docs/api-map.md (internal)

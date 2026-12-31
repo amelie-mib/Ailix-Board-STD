@@ -1,0 +1,502 @@
+From 714101d7e359fb28a08e149fe50ba198ae54a9fa Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 23:29:55 +0900
+Subject: [PATCH 1/2] =?UTF-8?q?fix(clinician):=20=EC=9D=B8=EC=87=84=20?=
+ =?UTF-8?q?=C2=B7=20=ED=8C=8C=EC=9D=BC=20=EB=B2=94=EC=9C=84=20=EB=AA=A9?=
+ =?UTF-8?q?=EB=A1=9D=EC=9D=98=20=EC=A0=88=20=EB=B2=88=ED=98=B8=EB=A5=BC=20?=
+ =?UTF-8?q?=EC=9A=94=EC=95=BD=207=EC=A0=88=20=EA=B3=A0=EC=A0=95=20?=
+ =?UTF-8?q?=EB=B2=88=ED=98=B8=EB=A1=9C?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+범위 목록(08.01 · 08.02 ②)과 [범위 확인]이 목록 순번으로 번호를 매겨 기재 없는
+절이 빠지면 1부터 다시 매겼다. 설정 응답의 절마다 승인본 글의 절 제목 번호(number)를
+싣고 화면은 그 번호를 쓴다. 인쇄 · 파일 본문은 이미 승인본 글을 그대로 잘라 고정
+번호였다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/api/v2/clinician_outputs.py b/app/api/v2/clinician_outputs.py
+index 4f3c7ff12..12a68012c 100644
+--- a/app/api/v2/clinician_outputs.py
++++ b/app/api/v2/clinician_outputs.py
+@@ -258,6 +258,22 @@ async def history(
+ # ---------------------------------------------------------------- 08.01
+ 
+ 
++def numbered_options(approval: Approval) -> list[dict[str, Any]]:
++    """08.01 · 08.02 ② 범위 목록. 절마다 요약 7절 고정 번호를 단다(12-22 PO)
++
++    번호는 승인본 글의 절 제목 줄('3. 최근 경과')에서 읽는다. 승인본은 기재 없는 절을
++    빼도 번호를 당기지 않으므로 인쇄 · 파일 본문과 같은 번호다.
++    """
++    spans = {s["sectionId"]: s for s in approval.copy_sections or []}
++    found = []
++    for option in section_options(approval):
++        span = spans[option["sectionId"]]
++        head = approval.copy_text[span["start"] : span["end"]].lstrip("\n")
++        number = head.split(".", 1)[0]
++        found.append({**option, "number": int(number) if number.isdigit() else 0})
++    return found
++
++
+ async def output_view(
+     db: AsyncSession,
+     found: auth.Found,
+@@ -269,7 +285,7 @@ async def output_view(
+     return {
+         **await frame(db, found, case, snapshot),
+         "approval": approval_card(approval),
+-        "sections": section_options(approval),
++        "sections": numbered_options(approval),
+         "purpose": await purpose_rule(db, channel),
+         "purposes": list(PURPOSES[channel]),
+         "formats": ["PDF"] if channel == "export" else [],
+diff --git a/app/api/v2/schemas/clinician_outputs.py b/app/api/v2/schemas/clinician_outputs.py
+index fe1337fa4..6c9b372ec 100644
+--- a/app/api/v2/schemas/clinician_outputs.py
++++ b/app/api/v2/schemas/clinician_outputs.py
+@@ -67,6 +67,8 @@ class ExportSetupResponseSectionsItemTitle(_Model):
+ class ExportSetupResponseSectionsItem(_Model):
+     sectionId: str
+     title: ExportSetupResponseSectionsItemTitle
++    # 요약 7절 고정 번호(승인본 글의 절 제목 번호). 고른 절만 나와도 다시 매기지 않는다
++    number: int
+ 
+ 
+ class ExportSetupResponseJob(_Model):
+@@ -193,6 +195,8 @@ class PrintSetupResponseSectionsItemTitle(_Model):
+ class PrintSetupResponseSectionsItem(_Model):
+     sectionId: str
+     title: PrintSetupResponseSectionsItemTitle
++    # 요약 7절 고정 번호(승인본 글의 절 제목 번호). 고른 절만 나와도 다시 매기지 않는다
++    number: int
+ 
+ 
+ class PrintSetupResponse(_Model):
+diff --git a/app/static/js/clinician/export.js b/app/static/js/clinician/export.js
+index f94e8e88c..d400bf16a 100644
+--- a/app/static/js/clinician/export.js
++++ b/app/static/js/clinician/export.js
+@@ -177,7 +177,7 @@ function scopePanel() {
+     const picked = view.scope ? view.data.sections.findIndex((s) => s.sectionId === view.scope) : -1;
+     const scope = picked < 0
+         ? t('clinician.output.scope_all', { n: view.data.sections.length })
+-        : `${picked + 1}. ${named(view.data.sections[picked].title)}`;
++        : `${view.data.sections[picked].number || picked + 1}. ${named(view.data.sections[picked].title)}`;
+     return h('section', { class: 'cl-out__check', 'aria-label': t('clinician.export.scope_check') },
+         h('p', {}, t('clinician.export.scope_version', { n: view.seq })),
+         h('p', {}, t('clinician.export.scope_range', { scope })),
+diff --git a/app/static/js/clinician/output.js b/app/static/js/clinician/output.js
+index e4911b56f..6d35c8a73 100644
+--- a/app/static/js/clinician/output.js
++++ b/app/static/js/clinician/output.js
+@@ -106,7 +106,7 @@ export function field(labelText, control, extra = null) {
+ export function scopeField(sections, value, onChange) {
+     const select = h('select', { class: 'cl-out__select' });
+     select.append(h('option', { value: '' }, t('clinician.output.scope_all', { n: sections.length })));
+-    sections.forEach((s, i) => select.append(h('option', { value: s.sectionId }, `${i + 1}. ${named(s.title)}`)));
++    sections.forEach((s, i) => select.append(h('option', { value: s.sectionId }, `${s.number || i + 1}. ${named(s.title)}`)));
+     select.value = value || '';
+     select.addEventListener('change', () => onChange(select.value || null));
+     return field(t('clinician.output.scope'), select);
+diff --git a/tests/clinician/test_outputs.py b/tests/clinician/test_outputs.py
+index d7e44acb7..3bb98fd73 100644
+--- a/tests/clinician/test_outputs.py
++++ b/tests/clinician/test_outputs.py
+@@ -871,3 +871,49 @@ async def test_approval_keeps_the_document_numbers_on_the_case(
+     numbered = [s for s in slots if s.doc_number]
+     assert numbered, "승인한 접수 건에 저장한 번호가 없다"
+     assert all(s.doc_number_kind is not None for s in numbered)
++
++
++async def test_scope_list_and_output_keep_the_fixed_section_numbers(
++    client: AsyncClient, db_session: AsyncSession
++) -> None:
++    """12-22 PO 2: 범위 목록과 인쇄 · 파일 본문은 요약 7절 고정 번호. 다시 매기지 않는다
++
++    합성 승인본은 기재 없는 앞 절이 빠져 있다. 남은 절 중 앞의 두 절만 고른다.
++    """
++    from app.models.mediup import Approval
++
++    h, case = await approved(client, db_session)
++    approval = (await db_session.execute(select(Approval))).scalars().one()
++    heads = [
++        approval.copy_text[s["start"] :].split(". ", 1)[0]
++        for s in approval.copy_sections
++    ]
++    assert heads[0] != "1", heads  # 앞 절이 빠진 승인본이어야 다시 매김이 드러난다
++    picked = [s["sectionId"] for s in approval.copy_sections[:2]]
++    want = [int(n) for n in heads[:2]]
++
++    for channel in ("print", "export"):
++        setup = await client.get(
++            f"{CASES}/{case}/approval/1/{channel}?enter=true", headers=h
++        )
++        assert setup.status_code == 200, setup.text
++        numbers = [s["number"] for s in setup.json()["sections"]]
++        assert numbers == [int(n) for n in heads], (channel, numbers)
++
++    chosen = {"sections": picked}
++    printed = await client.post(
++        f"{CASES}/{case}/approval/1/print",
++        json={"action": "preview", **chosen},
++        headers=h,
++    )
++    exported = await client.post(
++        f"{CASES}/{case}/approval/1/export/preview", json=chosen, headers=h
++    )
++    for res in (printed, exported):
++        assert res.status_code == 200, res.text
++        found = [
++            int(line.split(".", 1)[0])
++            for line in res.json()["text"].split("\n")[3:]
++            if line.split(".", 1)[0].isdigit() and ". " in line[:4]
++        ]
++        assert found == want, found
+diff --git a/tests/e2e/test_clinician_bundle7.py b/tests/e2e/test_clinician_bundle7.py
+index ea49324dd..79d33b407 100644
+--- a/tests/e2e/test_clinician_bundle7.py
++++ b/tests/e2e/test_clinician_bundle7.py
+@@ -955,9 +955,43 @@ def no_file(route: Route) -> None:
+     )
+     picked = scope.locator("option").nth(1)
+     label = picked.inner_text()
+-    assert re.fullmatch(r"1\. \S.*", label), label
++    assert re.fullmatch(r"[1-7]\. \S.*", label), label
+     scope.select_option(index=1)
+     page.get_by_role("button", name="범위 확인").click()
+     panel = page.get_by_role("region", name="범위 확인")
+     expect(panel).to_contain_text(label)
+     expect(panel).not_to_contain_text("[object Object]")
++
++
++def test_0801_0802_scope_list_and_sheet_keep_fixed_section_numbers(page: Page) -> None:
++    """08.01 · 08.02 ②(12-22 PO 2): 절 번호는 요약 7절 고정 번호
++
++    고른 절만 나와도 다시 매기지 않는다. 합성 승인본은 기재 없는 앞 절이 빠져
++    첫 절이 '1.' 이 아니다. 목록과 인쇄 본문이 같은 번호다.
++    """
++    approve(page)
++
++    def no_file(route: Route) -> None:
++        route.fulfill(json={**route.fetch().json(), "job": None})
++
++    page.route(re.compile(r".*/approval/1/export(\?.*)?$"), no_file)
++    for tail, title in (
++        ("/print?seq=1", None),
++        ("/export?seq=1", "승인본 파일 만들기"),
++    ):
++        page.goto(case_url(page, tail))
++        if title:
++            expect(page.locator("h1")).to_have_text(title)
++        scope = page.locator("select.cl-out__select").filter(
++            has=page.locator("option", has_text="승인본 전체")
++        )
++        expect(scope.locator("option").nth(1)).to_be_attached()
++        labels = scope.locator("option").all_inner_texts()[1:]
++        numbers = [int(x.split(".", 1)[0]) for x in labels]
++        assert numbers[0] != 1 and numbers == sorted(numbers), labels
++        assert len(set(numbers)) == len(numbers), labels
++        if title is None:
++            scope.select_option(index=2)
++            sheet = page.locator(".cl-out__sheet")
++            expect(sheet).to_contain_text(labels[1])
++            expect(sheet).not_to_contain_text("1. " + labels[1].split(". ", 1)[1])
+
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)
+
+From 8bbd4c602f7a853d01a0ca0bda09dde1ee57bf52 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 23:47:43 +0900
+Subject: [PATCH 2/2] =?UTF-8?q?test(clinician):=202=20=C2=B7=203=EC=A0=88?=
+ =?UTF-8?q?=EB=A7=8C=20=EA=B3=A0=EB=A5=B8=20=EB=B2=94=EC=9C=84=20=EB=AA=A9?=
+ =?UTF-8?q?=EB=A1=9D=EA=B3=BC=20=EA=B2=B0=EA=B3=BC=EB=AC=BC=EC=9D=B4=20'2.?=
+ =?UTF-8?q?'=20=C2=B7=20'3.'=20=EC=9D=B8=EC=A7=80=20=EB=B3=B8=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+PO 사례 그대로: 계획(2절) · 최근 경과(3절)가 채워지고 진료 의뢰(1절)가 빠진
+합성 승인본에서 2 · 3절을 고르면 범위 목록과 인쇄 · 파일 본문이 '2.' · '3.'.
+API 시험과 브라우저 시험('planned' 합성 접수 건, 묶음 7 시드)을 더했다.
+기존 한 절 범위 시험은 '1 ~ 7 중 하나' 대신 고른 절의 고정 번호 '4.'를 본다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/tests/clinician/approval_copy.py b/tests/clinician/approval_copy.py
+new file mode 100644
+index 000000000..cc34b1897
+--- /dev/null
++++ b/tests/clinician/approval_copy.py
+@@ -0,0 +1,29 @@
++"""시험용: 2절(계획) · 3절(최근 경과)이 채워진 합성 엔진 응답
++
++12-22 PO 2 의 사례(2 · 3절만 고르면 '2.' · '3.')를 만들려고 쓴다. 기본 합성 문서
++(`tests.mediup.engine_result.record`)는 2 · 3절 재료가 없어 승인본에서 빠진다.
++승인본은 append-only 라 승인 뒤에 고칠 수 없으므로 엔진 응답에서 채운다.
++"""
++
++import json
++from typing import Any
++
++from tests.mediup.engine_result import completion, leaf, record
++
++PLAN = "3개월 뒤 외래 추적 관찰"
++COURSE = "혈압약 복용 뒤 혈압 안정"
++
++
++def with_plan_and_course(
++    name: str = "김합성", birth: str = "1960-01-02"
++) -> dict[str, Any]:
++    """기본 합성 문서 한 벌에 계획 한 줄 · 경과 한 줄을 더한 엔진 응답"""
++    base = record(name, birth)
++    message = base["choices"][0]["message"]
++    values = json.loads(message["content"])
++    located = json.loads(message["tool_calls"][0]["function"]["arguments"])
++    values["plans"] = [{"plan": PLAN, "record_date": "2026-08-21"}]
++    values["course"] = [{"summary": COURSE, "record_date": "2026-08-21"}]
++    located["plans"] = [{"plan": leaf(PLAN, 1, 0.7)}]
++    located["course"] = [{"summary": leaf(COURSE, 1, 0.75)}]
++    return completion(values, located)
+diff --git a/tests/clinician/test_outputs.py b/tests/clinician/test_outputs.py
+index 3bb98fd73..cc6d14035 100644
+--- a/tests/clinician/test_outputs.py
++++ b/tests/clinician/test_outputs.py
+@@ -917,3 +917,63 @@ async def test_scope_list_and_output_keep_the_fixed_section_numbers(
+             if line.split(".", 1)[0].isdigit() and ". " in line[:4]
+         ]
+         assert found == want, found
++
++
++async def test_picking_sections_2_and_3_shows_2_and_3(
++    client: AsyncClient, db_session: AsyncSession
++) -> None:
++    """12-22 PO 2 사례: 2 · 3절만 고르면 범위 목록과 인쇄 · 파일 본문이 '2.' · '3.'
++
++    합성 문서에 계획 · 경과를 채워 1절(진료 의뢰)이 빠진 승인본을 만든다.
++    목록 순번으로 매기면 계획이 '1.', 경과가 '2.' 로 보인다.
++    """
++    from tests.clinician.approval_copy import with_plan_and_course
++    from tests.clinician.test_summary import ready_case
++
++    h, case = await ready_case(
++        client, db_session, [with_plan_and_course(), with_plan_and_course()]
++    )
++    draft = await client.post(
++        f"{CASES}/{case}/draft", json={"requestId": rid()}, headers=h
++    )
++    assert draft.status_code == 201, draft.text
++    check = (await client.post(f"{CASES}/{case}/draft/check", headers=h)).json()
++    res = await client.post(
++        f"{CASES}/{case}/approvals",
++        json={
++            "requestId": rid(),
++            "reviewId": check["reviewId"],
++            "draftRev": check["draftRev"],
++            "snapshotHash": check["snapshotHash"],
++            "unsaved": False,
++        },
++        headers=h,
++    )
++    assert res.status_code == 201, res.text
++
++    for channel in ("print", "export"):
++        setup = await client.get(
++            f"{CASES}/{case}/approval/1/{channel}?enter=true", headers=h
++        )
++        assert setup.status_code == 200, setup.text
++        options = setup.json()["sections"]
++        assert [s["sectionId"] for s in options[:2]] == ["plan", "course"], options
++        assert [s["number"] for s in options[:2]] == [2, 3], options
++
++    chosen = {"sections": ["plan", "course"]}
++    printed = await client.post(
++        f"{CASES}/{case}/approval/1/print",
++        json={"action": "preview", **chosen},
++        headers=h,
++    )
++    exported = await client.post(
++        f"{CASES}/{case}/approval/1/export/preview", json=chosen, headers=h
++    )
++    for res in (printed, exported):
++        assert res.status_code == 200, res.text
++        heads = [
++            line.split(" ", 1)[0]
++            for line in res.json()["text"].split("\n")[3:]
++            if line.split(".", 1)[0].isdigit() and ". " in line[:4]
++        ]
++        assert heads == ["2.", "3."], heads
+diff --git a/tests/e2e/clinician_seed_bundle4.py b/tests/e2e/clinician_seed_bundle4.py
+index 706b7d7b3..e73d14084 100644
+--- a/tests/e2e/clinician_seed_bundle4.py
++++ b/tests/e2e/clinician_seed_bundle4.py
+@@ -7,6 +7,7 @@
+ 
+ import asyncio
+ import json
++from collections.abc import Awaitable, Callable
+ from pathlib import Path
+ 
+ from httpx import ASGITransport, AsyncClient
+@@ -26,7 +27,12 @@
+ NAME, BIRTH = "합성환자가", "1965-03-12"
+ 
+ 
+-async def main() -> None:
++# 다른 묶음 시드가 접수 건을 더하는 자리. 읽기 전 건('reading')보다 먼저 돈다 —
++# 합성 읽기 결과는 읽지 않은 문서 순서대로 들어가기 때문이다
++More = Callable[[AsyncClient, dict[str, str], dict[str, str]], Awaitable[None]]
++
++
++async def main(more: More | None = None) -> None:
+     await clinician_seed.main()
+     from app.main import app
+ 
+@@ -51,6 +57,8 @@ async def main() -> None:
+         # 04.11: 모든 파일 실패 → 확인 전에도 실패 화면
+         refs["all_failed"] = await upload(client, h)
+         await _read([_refused(), _refused()])
++        if more is not None:
++            await more(client, h, refs)
+         # 04.02 화면 A: 읽기 전(처리 중)
+         refs["reading"] = await upload(client, h)
+ 
+diff --git a/tests/e2e/clinician_seed_bundle7.py b/tests/e2e/clinician_seed_bundle7.py
+new file mode 100644
+index 000000000..3e5ad312e
+--- /dev/null
++++ b/tests/e2e/clinician_seed_bundle7.py
+@@ -0,0 +1,26 @@
++"""묶음 7 브라우저 시험용 합성 접수 건. 값과 문서는 모두 합성이다.
++
++묶음 4 접수 건에 'planned' 하나를 더한다. 계획(2절) · 최근 경과(3절)가 채워지고
++진료 의뢰(1절)는 빠진 요약이라 절 번호를 다시 매기면 드러난다(12-22 PO 2).
++    python -m tests.e2e.clinician_seed_bundle7
++"""
++
++import asyncio
++
++from httpx import AsyncClient
++
++from tests.clinician.approval_copy import with_plan_and_course
++from tests.e2e import clinician_seed_bundle4
++from tests.e2e.clinician_seed_bundle4 import BIRTH, NAME
++from tests.e2e.clinician_seed_cases import confirm, upload
++from tests.mediup.test_gate_api import _read
++
++
++async def planned(client: AsyncClient, h: dict[str, str], refs: dict[str, str]) -> None:
++    refs["planned"] = await upload(client, h)
++    await _read([with_plan_and_course(NAME, BIRTH) for _ in range(2)])
++    await confirm(client, h, refs["planned"])
++
++
++if __name__ == "__main__":
++    asyncio.run(clinician_seed_bundle4.main(planned))
+diff --git a/tests/e2e/test_clinician_bundle7.py b/tests/e2e/test_clinician_bundle7.py
+index 79d33b407..aa7dcbac3 100644
+--- a/tests/e2e/test_clinician_bundle7.py
++++ b/tests/e2e/test_clinician_bundle7.py
+@@ -29,7 +29,7 @@ def server(
+ ) -> Iterator[tuple[str, dict[str, str]]]:
+     folder = tmp_path_factory.mktemp("clinician7")
+     extra = {"MEDIUP_PRINT_ENABLED": "true", "MEDIUP_PDF_ENABLED": "true"}
+-    with clinician_server(folder, "tests.e2e.clinician_seed_bundle4", extra) as base:
++    with clinician_server(folder, "tests.e2e.clinician_seed_bundle7", extra) as base:
+         refs = json.loads((Path(folder) / "cases.json").read_text("utf-8"))
+         yield base, refs
+ 
+@@ -51,18 +51,18 @@ def page(browser: Browser, server: tuple[str, dict[str, str]]) -> Iterator[Page]
+     assert not real, real
+ 
+ 
+-def case_url(page: Page, tail: str) -> str:
+-    return f"{b4.base(page)}/mediup/cases/{b4.ref(page, 'ready')}{tail}"
++def case_url(page: Page, tail: str, case: str = "ready") -> str:
++    return f"{b4.base(page)}/mediup/cases/{b4.ref(page, case)}{tail}"
+ 
+ 
+-def approve(page: Page) -> None:
++def approve(page: Page, case: str = "ready") -> None:
+     """승인본이 없으면 검토 초안을 승인한다(모듈 안 첫 시험이 만든다)"""
+     b4.sign_in(page)
+-    page.goto(case_url(page, "/approvals"))
++    page.goto(case_url(page, "/approvals", case))
+     page.wait_for_selector(".cl-approval__box, .state-view:not(.state-view--loading)")
+     if page.locator(".cl-approval__box").count():
+         return
+-    page.goto(case_url(page, "/review"))
++    page.goto(case_url(page, "/review", case))
+     page.get_by_role("button", name="초안 승인").click()
+     page.get_by_role("dialog").get_by_role("button", name="초안 승인").click()
+     page.wait_for_url("**/approvals?seq=1")
+@@ -955,7 +955,8 @@ def no_file(route: Route) -> None:
+     )
+     picked = scope.locator("option").nth(1)
+     label = picked.inner_text()
+-    assert re.fullmatch(r"[1-7]\. \S.*", label), label
++    # 합성 승인본의 첫 절은 4절(기록된 진단). 목록 순번 '1.' 로 다시 매기지 않는다
++    assert re.fullmatch(r"4\. 기록된 진단\S*.*", label), label
+     scope.select_option(index=1)
+     page.get_by_role("button", name="범위 확인").click()
+     panel = page.get_by_role("region", name="범위 확인")
+@@ -963,35 +964,33 @@ def no_file(route: Route) -> None:
+     expect(panel).not_to_contain_text("[object Object]")
+ 
+ 
+-def test_0801_0802_scope_list_and_sheet_keep_fixed_section_numbers(page: Page) -> None:
+-    """08.01 · 08.02 ②(12-22 PO 2): 절 번호는 요약 7절 고정 번호
++def test_0801_0802_sections_2_and_3_keep_their_numbers(page: Page) -> None:
++    """08.01 · 08.02 ②(12-22 PO 2): 2 · 3절만 있는 범위 목록과 결과물이 '2.' · '3.'
+ 
+-    고른 절만 나와도 다시 매기지 않는다. 합성 승인본은 기재 없는 앞 절이 빠져
+-    첫 절이 '1.' 이 아니다. 목록과 인쇄 본문이 같은 번호다.
++    'planned' 합성 접수 건은 계획 · 최근 경과가 채워지고 진료 의뢰(1절)가 빠졌다.
+     """
+-    approve(page)
++    approve(page, "planned")
+ 
+     def no_file(route: Route) -> None:
+         route.fulfill(json={**route.fetch().json(), "job": None})
+ 
+     page.route(re.compile(r".*/approval/1/export(\?.*)?$"), no_file)
+-    for tail, title in (
+-        ("/print?seq=1", None),
+-        ("/export?seq=1", "승인본 파일 만들기"),
+-    ):
+-        page.goto(case_url(page, tail))
+-        if title:
+-            expect(page.locator("h1")).to_have_text(title)
++    for tail in ("/print?seq=1", "/export?seq=1"):
++        page.goto(case_url(page, tail, "planned"))
+         scope = page.locator("select.cl-out__select").filter(
+             has=page.locator("option", has_text="승인본 전체")
+         )
+-        expect(scope.locator("option").nth(1)).to_be_attached()
+-        labels = scope.locator("option").all_inner_texts()[1:]
+-        numbers = [int(x.split(".", 1)[0]) for x in labels]
+-        assert numbers[0] != 1 and numbers == sorted(numbers), labels
+-        assert len(set(numbers)) == len(numbers), labels
+-        if title is None:
++        expect(scope.locator("option").nth(2)).to_be_attached()
++        labels = scope.locator("option").all_inner_texts()[1:3]
++        assert [x.split(" ", 1)[0] for x in labels] == ["2.", "3."], labels
++        if tail.startswith("/print"):
++            for index, label in ((1, labels[0]), (2, labels[1])):
++                scope.select_option(index=index)
++                sheet = page.locator(".cl-out__sheet")
++                expect(sheet).to_contain_text(label)
++                expect(sheet).not_to_contain_text("1. " + label.split(" ", 1)[1])
++        else:
+             scope.select_option(index=2)
+-            sheet = page.locator(".cl-out__sheet")
+-            expect(sheet).to_contain_text(labels[1])
+-            expect(sheet).not_to_contain_text("1. " + labels[1].split(". ", 1)[1])
++            page.get_by_role("button", name="범위 확인").click()
++            panel = page.get_by_role("region", name="범위 확인")
++            expect(panel).to_contain_text(labels[1])

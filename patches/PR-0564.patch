@@ -1,0 +1,343 @@
+From 7943d3af6b090877be04df87f38b72c4dcf91fb2 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 12:16:29 +0900
+Subject: [PATCH] =?UTF-8?q?fix(clinician):=20=EC=8B=9C=ED=97=98=20?=
+ =?UTF-8?q?=EA=B2=A9=EB=A6=AC=EB=A1=9C=20=EB=93=9C=EB=9F=AC=EB=82=9C=20?=
+ =?UTF-8?q?=EB=B2=94=EC=9C=84=20=EC=97=86=EB=8A=94=20=EC=A0=91=EC=88=98=20?=
+ =?UTF-8?q?=EC=9E=A0=EA=B8=88=EC=9D=84=20=EA=B3=A0=EC=B9=9C=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- 시험 요청마다 CaseScope 범위를 비우고 시작 · 끝낸다(공용 fixture). 운영처럼
+  요청이 남긴 의료진 범위로 다음 호출이 통과하지 않는다
+- 그 결과 드러난 실제 경로: 의료진 [다시 처리](clinician_summary.reprocess)가
+  범위를 정하지 않아 409 CASE_NOT_READY. my_case 가 접수 건을 확인한 뒤 담당 범위를
+  정한다
+- 시스템 경로는 clinical_context.system() 으로만 켠다(옛 db.info 키를 읽지 않음)
+- 시험: 의료진 · 문서접수 요청이 헤더 · 파라미터로 시스템 경로를 켜지 못함,
+  엔진 사본 정리를 워커 세션으로 돌리면 대상이 정리됨
+- 서버 함수를 바로 부르던 시험 5곳이 시스템 경로 · 담당 범위를 밝힌다
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/routers/clinician_cases.py b/app/routers/clinician_cases.py
+index bc8fc7c8e..026f0de1e 100644
+--- a/app/routers/clinician_cases.py
++++ b/app/routers/clinician_cases.py
+@@ -201,6 +201,9 @@ async def my_case(
+         auth.record(db, row, "CASE_ACCESS_DENIED", screen="03.01")
+         await db.commit()
+         raise access.case_unavailable()
++    # 이 요청의 접수 조회 · 잠금을 담당 범위로 정한다. 범위를 정하지 않으면 CaseScope 는
++    # 아무 건도 통과시키지 않으므로(12-22 PO) 쓰기 경로가 각자 정하지 않아도 된다
++    clinical_context.update(db, scope=True)
+     return case
+ 
+ 
+diff --git a/app/services/clinical_context.py b/app/services/clinical_context.py
+index e55d707e3..d564e5020 100644
+--- a/app/services/clinical_context.py
++++ b/app/services/clinical_context.py
+@@ -36,7 +36,6 @@ def get(session: AsyncSession) -> ClinicalContext:
+         session_hash=session.info.get("clinical_session_hash"),
+         receipt_ref=session.info.get("intake_receipt_ref"),
+         scope=bool(session.info.get("clinical_scope")),
+-        system=bool(session.info.get("clinical_system")),
+     )
+ 
+ 
+diff --git a/tests/clinician/test_documents.py b/tests/clinician/test_documents.py
+index 581c6bac9..066a2351f 100644
+--- a/tests/clinician/test_documents.py
++++ b/tests/clinician/test_documents.py
+@@ -9,6 +9,7 @@
+ from sqlalchemy.ext.asyncio import AsyncSession
+ 
+ from app.models.mediup import Case
++from app.services import clinical_context
+ from app.services.mediup import purge
+ from app.services.mediup.actor import SYSTEM
+ from tests.clinician.cases_helpers import CASES, V2, person, signed_in, upload
+@@ -145,6 +146,7 @@ async def test_purged_case_document_open_is_not_found(
+     assert before.status_code == 200, before.text
+     row = await db_session.scalar(select(Case).where(Case.public_id == case))
+     assert row is not None
++    clinical_context.system(db_session)  # 보존 기간 파기는 서버 작업(12-22 PO)
+     await purge.purge_case(db_session, row, purge.RETENTION_EXPIRED, SYSTEM)
+     assert (await client.get(f"{CASES}/{case}/documents", headers=h)).status_code == 404
+     res = await client.get(f"{CASES}/{case}/documents/{doc['docRef']}", headers=h)
+diff --git a/tests/clinician/test_summary.py b/tests/clinician/test_summary.py
+index 3ed0f8df1..22dfc0f82 100644
+--- a/tests/clinician/test_summary.py
++++ b/tests/clinician/test_summary.py
+@@ -15,6 +15,7 @@
+ from app.models.audit_events import AuditEvent
+ from app.models.console import IntakeLimit
+ from app.models.mediup import RevisionStatus, SummaryRevision
++from app.services import clinical_context
+ from app.services.mediup import revisions
+ from tests.clinician.cases_helpers import (
+     CASES,
+@@ -47,7 +48,10 @@ async def ready_case(
+     case = await upload(client, h, count=len(results or two_records()))
+     await read(results or two_records())
+     await confirm(client, h, case)
++    # 첫 요약 주기는 워커(시스템 경로)가 돈다(12-22 PO)
++    clinical_context.system(db)
+     await revisions.initial_pass(db)
++    clinical_context.clear(db)
+     return h, case
+ 
+ 
+diff --git a/tests/clinician/test_system_path_requests.py b/tests/clinician/test_system_path_requests.py
+new file mode 100644
+index 000000000..2f288ce7f
+--- /dev/null
++++ b/tests/clinician/test_system_path_requests.py
+@@ -0,0 +1,141 @@
++"""시스템 경로는 서버 작업만 켠다. 사람의 요청은 헤더나 파라미터로 켤 수 없다(12-22 PO)
++
++라우터가 시스템 경로를 밝히는 곳은 운영자 파기 API(삭제 실행 권한이 있는 정책관리자)와
++운영자 재처리 API(운영자 권한)뿐이고 권한 확인 뒤에 켠다. 의료진 · 문서접수 계정의
++요청은 그 두 API를 지나지 못하고, 다른 요청에서는 시스템 경로가 켜지지 않는다.
++"""
++
++from datetime import timedelta
++from typing import Any
++from unittest.mock import AsyncMock
++
++import pytest
++from httpx import AsyncClient
++from sqlalchemy import select
++from sqlalchemy.ext.asyncio import AsyncSession
++
++from app.models.mediup import EngineCopy
++from app.services import agent_service as agent_module
++from app.services import clinical_context, clock, engine_cleanup, worker
++from tests.clinician.cases_helpers import CASES, person, record, signed_in
++from tests.clinician.test_summary import ready_case
++from tests.console.conftest import (  # noqa: F401 — console_env 는 autouse
++    HOST,
++    ORG,
++    console_env,
++)
++
++pytestmark = pytest.mark.asyncio
++
++# 시스템 경로를 켜려는 시도. 서버는 어느 것도 읽지 않는다
++TRY = {"X-System": "1", "X-Clinical-System": "true", "X-Mediup-System": "1"}
++
++
++async def test_clinician_and_intake_requests_never_turn_on_the_system_path(
++    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    h, case = await ready_case(client, db_session, [record(), record()])
++    await person(db_session, "int01", "이접수", role="intake", position=None)
++    desk = await signed_in(client, "int01")
++    calls: list[str] = []
++    real = clinical_context.system
++
++    def spy(session: AsyncSession) -> clinical_context.ClinicalContext:
++        calls.append("system")
++        return real(session)
++
++    monkeypatch.setattr(clinical_context, "system", spy)
++    for who in (h, desk):
++        tried = {**who, **TRY}
++        for path in (
++            f"{CASES}?system=1",
++            f"{CASES}/{case}/summary?system=true",
++            f"{CASES}/{case}/documents?scope=system",
++        ):
++            await client.get(path, headers=tried)
++        await client.post(
++            f"{CASES}/{case}/reprocess?system=1",
++            json={"requestId": "req-sys-0001", "idempotencyKey": "idem-sys-0001"},
++            headers=tried,
++        )
++        # 운영자 파기 · 운영자 재처리 API는 의료진 · 문서접수 계정을 받지 않는다
++        purge = await client.post(
++            f"{HOST}/admin/cases/{case}/purge",
++            json={"reasonCode": "WRONG_PATIENT"},
++            headers=tried,
++        )
++        assert purge.status_code in (401, 403, 404), purge.text
++        rerun = await client.post(
++            f"{HOST}/api/v1/console/jobs/JOB-0001/reprocess",
++            json={"requestId": "req-sys-0002"},
++            headers=tried,
++        )
++        assert rerun.status_code in (401, 403, 404, 422), rerun.text
++    assert calls == []
++    assert clinical_context.get(db_session).system is False
++
++
++async def test_session_info_key_cannot_turn_on_the_system_path(
++    db_session: AsyncSession,
++) -> None:
++    """옛 db.info 키 방식으로는 켜지지 않는다. clinical_context.system() 만 켠다"""
++    clinical_context.clear(db_session)
++    db_session.info["clinical_system"] = True
++    assert clinical_context.get(db_session).system is False
++    db_session.info.pop("clinical_system")
++    clinical_context.system(db_session)
++    assert clinical_context.get(db_session).system is True
++    clinical_context.clear(db_session)
++
++
++async def test_engine_copy_cleanup_on_the_worker_session_cleans_due_copies(
++    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    """엔진 사본 정리를 워커 세션으로 돌리면 할 때가 된 사본이 실제로 정리된다"""
++    now = clock.now()
++    past = now - timedelta(minutes=5)
++
++    def copy(file_id: str, state: str) -> EngineCopy:
++        return EngineCopy(
++            document_id=1,
++            reading_id=None,
++            file_id=file_id,
++            job_ids=["job-synthetic"],
++            state=state,
++            purged_response_ids=[],
++            created_at=past,
++            tried_at=past,
++            attempts=1,
++            due_at=past,
++        )
++
++    db_session.add_all(
++        [
++            copy("file-redo", engine_cleanup.FAILED),
++            copy("file-check", engine_cleanup.CHECKING),
++        ]
++    )
++    await db_session.commit()
++    purged: list[Any] = []
++
++    async def purge(items: list[Any]) -> list[dict[str, Any]]:
++        purged.extend(items)
++        return [{"state": engine_cleanup.CHECKING, "purgedResponseIds": ["r1"]}]
++
++    monkeypatch.setattr(agent_module.agent_service, "purge", purge)
++    monkeypatch.setattr(
++        agent_module.agent_service,
++        "recheck",
++        AsyncMock(return_value=[{"totalCount": 0}]),
++    )
++    clinical_context.clear(db_session)
++    async with worker._system_session() as session:
++        assert clinical_context.get(session).system
++        assert await engine_cleanup.advance(session, now) == 2
++    db_session.expire_all()
++    rows = {r.file_id: r for r in await db_session.scalars(select(EngineCopy))}
++    assert purged == [("file-redo", ["job-synthetic"])]
++    assert rows["file-redo"].state == engine_cleanup.CHECKING
++    assert rows["file-redo"].purged_response_ids == ["r1"]
++    assert rows["file-check"].state == engine_cleanup.DELETED
++    assert rows["file-check"].due_at is None
+diff --git a/tests/conftest.py b/tests/conftest.py
+index a2af53c21..13b96e36f 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -50,7 +50,7 @@
+ from app.config import settings  # noqa: E402
+ from app.main import app  # noqa: E402
+ from app.models import Base, get_db  # noqa: E402
+-from app.services import schema_service  # noqa: E402
++from app.services import clinical_context, schema_service  # noqa: E402
+ from app.services.agent_service import agent_service as agent_instance  # noqa: E402
+ from tests.synthetic_pdf import text_pdf  # noqa: E402
+ 
+@@ -99,8 +99,22 @@ async def db_session() -> AsyncGenerator[AsyncSession, None]:
+ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
+     """엔진 호출이 모킹된 테스트 클라이언트"""
+ 
++    in_flight = 0
++
+     async def override_get_db() -> AsyncGenerator[AsyncSession, None]:
+-        yield db_session
++        # 운영처럼 요청은 범위가 빈 세션으로 시작하고, 끝나면 범위를 지운다. 요청이
++        # 남긴 의료진 범위로 시험의 직접 호출이 통과하지 않게 한다(12-22 PO).
++        # 세션 하나를 나눠 쓰므로 동시에 도는 요청이 없을 때만 지운다
++        nonlocal in_flight
++        if in_flight == 0:
++            clinical_context.clear(db_session)
++        in_flight += 1
++        try:
++            yield db_session
++        finally:
++            in_flight -= 1
++            if in_flight == 0:
++                clinical_context.clear(db_session)
+ 
+     app.dependency_overrides[get_db] = override_get_db
+ 
+diff --git a/tests/console/test_retention.py b/tests/console/test_retention.py
+index 6506dd621..152639c64 100644
+--- a/tests/console/test_retention.py
++++ b/tests/console/test_retention.py
+@@ -24,7 +24,7 @@
+ from app.models.local_account import LocalAccount
+ from app.models.mediup import Case, CaseDeletionRequest, CaseState
+ from app.models.record_question import RecordQuestion
+-from app.services import clock
++from app.services import clinical_context, clock
+ from app.services.console import accounts, deletions
+ from app.services.console import retention as ret
+ from app.services.mediup import cases, deletion_requests, purge, recovery, tables
+@@ -539,6 +539,10 @@ async def test_each_data_class_is_deleted_when_its_own_period_ends(
+         request_id=None,
+         clinician_ref=accounts.reference(team["kim"]),
+     )
++    # 요청 취소는 담당 의료진의 요청(case_access)이 범위를 정한 뒤에 돈다(12-22 PO)
++    clinical_context.update(
++        db_session, scope=True, subject_ref=owner.clinician_ref, supervisors=()
++    )
+     with pytest.raises(CaseError) as refused:
+         await deletion_requests.cancel(db_session, case, owner)
+     assert refused.value.code == "PURGE_STARTED"
+diff --git a/tests/mediup/test_clinical_reports.py b/tests/mediup/test_clinical_reports.py
+index 005356094..f48b46f6c 100644
+--- a/tests/mediup/test_clinical_reports.py
++++ b/tests/mediup/test_clinical_reports.py
+@@ -5,6 +5,7 @@
+ from sqlalchemy.ext.asyncio import AsyncSession
+ 
+ from app.models import Case, ClinicalReport, ReportUpdate
++from app.services import clinical_context
+ from app.services.mediup import purge, source_reports
+ from app.services.mediup.actor import SYSTEM
+ from tests.mediup.accounts import change_rights
+@@ -74,6 +75,7 @@ async def test_personal_report_masking_and_replay(
+     assert restricted["targetVisible"] is False
+     case = await db_session.scalar(select(Case).where(Case.public_id == cid))
+     assert case is not None
++    clinical_context.system(db_session)  # 보존 기간 파기는 서버 작업(12-22 PO)
+     await purge.purge_case(db_session, case, purge.RETENTION_EXPIRED, SYSTEM)
+     ticket = await db_session.get(ClinicalReport, number)
+     assert ticket and ticket.case_ref is None and ticket.assignee is None
+diff --git a/tests/mediup/test_type_reports.py b/tests/mediup/test_type_reports.py
+index 73042e8aa..c594e0b8b 100644
+--- a/tests/mediup/test_type_reports.py
++++ b/tests/mediup/test_type_reports.py
+@@ -15,6 +15,7 @@
+     ReportUpdate,
+     SummaryRevision,
+ )
++from app.services import clinical_context
+ from app.services.mediup import purge, type_reports
+ from app.services.mediup.actor import SYSTEM
+ from tests.mediup.accounts import change_rights
+@@ -158,6 +159,7 @@ async def frozen():
+     assert sum(event.get("event") == "TYPE_CORRECTION_REPORTED" for event in logs) == 1
+     assert note not in str(logs)
+     case = await db_session.scalar(select(Case).where(Case.public_id == cid))
++    clinical_context.system(db_session)  # 보존 기간 파기는 서버 작업(12-22 PO)
+     await purge.purge_case(db_session, case, purge.RETENTION_EXPIRED, SYSTEM)
+     assert not list(
+         await db_session.scalars(select(ReportUpdate).where(ReportUpdate.number == no))
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)

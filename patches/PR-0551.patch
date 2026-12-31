@@ -1,0 +1,187 @@
+From 5286604f4acb700aa40780e0a8cb730a31cbb751 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 22:35:55 +0900
+Subject: [PATCH] =?UTF-8?q?fix(console):=2003.08=20=EC=95=88=EB=82=B4?=
+ =?UTF-8?q?=EB=A5=BC=20'=EC=99=84=EC=A0=84=20=EC=82=AD=EC=A0=9C=20?=
+ =?UTF-8?q?=EC=A0=84=20=ED=99=95=EC=9D=B8'=20=EC=84=A4=EC=A0=95=EC=97=90?=
+ =?UTF-8?q?=20=EB=A7=9E=EC=B6=94=EA=B3=A0=2000.03=20=EC=9E=90=EB=8F=99=20?=
+ =?UTF-8?q?=EB=A1=9C=EA=B7=B8=EC=95=84=EC=9B=83=EC=97=90=2003.10=20?=
+ =?UTF-8?q?=EB=A7=81=ED=81=AC=EB=A5=BC=20=EB=8B=A8=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- 03.08 아래 안내가 설정을 따른다. 사용이면 정책관리자가 실행해야 완전 삭제된다고 알린다.
+- 00.03 자동 로그아웃 줄은 보안담당자에게만 03.10 링크로 보인다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/i18n/en.json b/app/i18n/en.json
+index 8a909c40e..08c242160 100644
+--- a/app/i18n/en.json
++++ b/app/i18n/en.json
+@@ -1671,6 +1671,7 @@
+   "console.deletions.lock_banner": "Retention lock | Deletion cannot run until it is released",
+   "console.deletions.partial": "Some data could not be deleted. Only the failed items can be processed again.",
+   "console.deletions.auto_note": "Deletion requests past the retention period are permanently deleted automatically (when there is no retention lock and a period is set). Admins only handle on-hold, failed, restore-requested and waiting-to-run requests.",
++  "console.deletions.confirm_note": "Deletion requests past the retention period wait to run, and are permanently deleted when a policy admin runs them (when there is no retention lock and a period is set). Admins only handle on-hold, failed, restore-requested and waiting-to-run requests.",
+   "console.deletions.policy_link": "View retention policy",
+   "console.deletions.err_load": "Could not load deletion requests. Try again.",
+   "console.deletions.err_action": "Could not complete this. Check the status and try again.",
+diff --git a/app/i18n/ko.json b/app/i18n/ko.json
+index 106597a05..f526c99bd 100644
+--- a/app/i18n/ko.json
++++ b/app/i18n/ko.json
+@@ -1573,6 +1573,7 @@
+   "console.deletions.lock_banner": "보존 잠금 | 해제 전에는 삭제를 실행할 수 없습니다",
+   "console.deletions.partial": "일부 데이터를 삭제하지 못했습니다. 실패한 항목만 다시 처리할 수 있습니다.",
+   "console.deletions.auto_note": "보존 기간이 지난 삭제 요청은 자동으로 완전 삭제됩니다(보존 잠금이 없고 보존 기간이 정해진 경우). 관리자는 보류, 실패, 복구 요청, 실행 대기 건만 처리하면 됩니다.",
++  "console.deletions.confirm_note": "보존 기간이 지난 삭제 요청은 실행 대기로 모이고, 정책관리자가 실행하면 완전 삭제됩니다(보존 잠금이 없고 보존 기간이 정해진 경우). 관리자는 보류, 실패, 복구 요청, 실행 대기 건만 처리하면 됩니다.",
+   "console.deletions.policy_link": "보존 정책 보기",
+   "console.deletions.err_load": "삭제 요청을 불러오지 못했습니다. 다시 시도해 주세요.",
+   "console.deletions.err_action": "처리하지 못했습니다. 상태를 확인한 뒤 다시 시도해 주세요.",
+diff --git a/app/routers/console_retention.py b/app/routers/console_retention.py
+index 0d9cd763f..417f9ef79 100644
+--- a/app/routers/console_retention.py
++++ b/app/routers/console_retention.py
+@@ -358,6 +358,7 @@ async def list_deletions(
+     rows = [await row_view(db, t) for t in tracks if not wanted or t.state in wanted]
+     held_lock = sum(1 for t in tracks if t.state == ret.HELD_LOCK)
+     held_unset = sum(1 for t in tracks if t.state == ret.HELD_UNSET)
++    current = await deletions.current_policy(db, actor.tenant)
+     policy.audit(db, who(actor), actor.tenant, "DELETION_REQUEST_VIEWED", filter=filter)
+     return await finish(
+         db,
+@@ -374,6 +375,8 @@ async def list_deletions(
+             "filter": filter,
+             "rows": rows,
+             "month": await month_banner(db, actor.tenant),
++            # 아래 안내 문장이 '완전 삭제 전 확인'(ADM 03.04 ⑫-2) 설정을 따른다
++            "purgeConfirm": bool(current.value["purgeConfirm"]),
+             "can": {
+                 "confirmMonth": roles.SECURITY in actor.roles,
+                 "act": roles.POLICY in actor.roles,
+diff --git a/app/static/js/console/deletions.js b/app/static/js/console/deletions.js
+index d416c1626..ab6949d1f 100644
+--- a/app/static/js/console/deletions.js
++++ b/app/static/js/console/deletions.js
+@@ -380,7 +380,7 @@ export function startDeletions() {
+             chips(),
+             list(),
+             panelHost,
+-            h('p', { class: 'cs-footnote' }, t('console.deletions.auto_note')),
++            h('p', { class: 'cs-footnote' }, t(data.purgeConfirm ? 'console.deletions.confirm_note' : 'console.deletions.auto_note')),
+             h('div', { class: 'cs-bar' }, h('div', { class: 'cs-bar__end' }, textLink(t('console.deletions.policy_link'), page('/console/retention')), detailHost)));
+         renderPanel();
+     }
+diff --git a/app/static/js/console/shell.js b/app/static/js/console/shell.js
+index f662f11e5..4e77a294f 100644
+--- a/app/static/js/console/shell.js
++++ b/app/static/js/console/shell.js
+@@ -59,6 +59,13 @@ function remainingMinutes() {
+     return Math.max(0, Math.ceil(left / 60000));
+ }
+ 
++/** 자동 로그아웃 줄: 03.10 화면으로 가는 링크는 보안담당자에게만(ADM 03.10 화면 이동, 12-21 PO) */
++function idleValue(roles) {
++    const text = t('console.account.idle_value', { n: remainingMinutes() });
++    const link = roles.includes('security_officer') ? textLink(text, page('/console/settings/session')) : null;
++    return link || text;
++}
++
+ function renderAccount() {
+     const body = document.getElementById('console-account-body');
+     if (!body || !session) return;
+@@ -68,7 +75,7 @@ function renderAccount() {
+         [t('console.account.org'), user.org || '–'],
+         [t('console.account.dept'), user.dept || '–'],
+         [t('console.account.roles'), user.roles.map((r) => t(ROLE_KEYS[r])).join(', ')],
+-        [t('console.account.idle'), t('console.account.idle_value', { n: remainingMinutes() })],
++        [t('console.account.idle'), idleValue(user.roles)],
+     ];
+     const list = h('dl', { class: 'cs-dl cs-dl--table' }, rows.map(([term, value]) => h('div', {}, h('dt', {}, term), h('dd', {}, value))));
+     // ③-1 비밀번호 변경은 의료진 02.01a 화면 B를 같은 탭에서 연다. 위 문장은 의료진 01.01 ④와 같다
+diff --git a/tests/console/test_retention.py b/tests/console/test_retention.py
+index 7d9ec4522..6506dd621 100644
+--- a/tests/console/test_retention.py
++++ b/tests/console/test_retention.py
+@@ -894,6 +894,8 @@ async def test_confirm_can_be_turned_off_and_ready_requests_stay(
+     # 끄는 것도 설정 적용이라 다른 정책관리자의 승인을 거친다
+     assert asked.status_code == 202
+     assert (await view(client))["purgeConfirm"] is True
++    listed = await client.get(DEL, headers=BROWSER)
++    assert listed.json()["purgeConfirm"] is True, "03.08 안내 문장이 이 값을 쓴다"
+     kinds = {i["kind"]: i for i in checked["validation"]["impacts"]}
+     assert kinds["PURGE_CONFIRM_OFF"]["count"] == 1
+     assert kinds["RETENTION"]["count"] == 0
+diff --git a/tests/e2e/test_console_flows.py b/tests/e2e/test_console_flows.py
+index 899c56044..204bc32bb 100644
+--- a/tests/e2e/test_console_flows.py
++++ b/tests/e2e/test_console_flows.py
+@@ -349,6 +349,63 @@ def row(ref: str, case_no: int) -> dict[str, object]:
+     expect(ops).to_have_url(url + "/DEL-001")
+ 
+ 
++@pytest.mark.parametrize(
++    ("confirm", "text"),
++    [
++        (False, "보존 기간이 지난 삭제 요청은 자동으로 완전 삭제됩니다"),
++        (
++            True,
++            "보존 기간이 지난 삭제 요청은 실행 대기로 모이고, "
++            "정책관리자가 실행하면 완전 삭제됩니다",
++        ),
++    ],
++)
++def test_deletion_note_follows_the_confirm_setting(
++    server: str, ops: Page, confirm: bool, text: str
++) -> None:
++    """ADM 03.08: 아래 안내는 '완전 삭제 전 확인'(03.04) 설정을 따른다(12-21 PO)"""
++
++    def answer(route: Route) -> None:
++        body = route.fetch().json()
++        assert body["purgeConfirm"] is False, "시드는 기본값(사용 안 함)"
++        route.fulfill(json={**body, "purgeConfirm": confirm})
++
++    ops.route("**/api/v1/console/deletions?*", answer)
++    ops.goto(server + "/console/deletions")
++    expect(ops.locator("#console-screen .cs-footnote")).to_have_text(
++        f"{text}(보존 잠금이 없고 보존 기간이 정해진 경우). "
++        "관리자는 보류, 실패, 복구 요청, 실행 대기 건만 처리하면 됩니다."
++    )
++
++
++@pytest.mark.parametrize("security", [True, False])
++def test_idle_logout_links_to_the_setting_for_security_officers(
++    server: str, ops: Page, security: bool
++) -> None:
++    """ADM 03.10 화면 이동: 00.03 자동 로그아웃 줄은 보안담당자만 링크(12-21 PO)"""
++
++    def answer(route: Route) -> None:
++        response = route.fetch()
++        body = response.json()
++        roles = body["user"]["roles"]
++        assert "security_officer" in roles
++        if not security:
++            roles.remove("security_officer")
++        route.fulfill(response=response, json=body)
++
++    ops.route("**/api/v1/console/session", answer)
++    ops.goto(server + "/console/deletions")
++    ops.click("#console-user")
++    row = ops.locator("#console-account-body dl > div").last
++    expect(row).to_contain_text("분 뒤(병원 설정)")
++    link = row.locator("a")
++    if not security:
++        expect(link).to_have_count(0)
++        return
++    link.click()
++    expect(ops).to_have_url(server + "/console/settings/session")
++
++
+ def test_finished_operation_shows_check_results(server: str, ops: Page) -> None:
+     """ADM 07.09 ⑨ [점검 결과 보기] → 결과 패널(유지)"""
+     give(
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)

@@ -1,0 +1,215 @@
+# v2.1.0 PR 시험(L1). 엔진은 부르지 않고 합성 응답으로 돈다. 목표 10분 안.
+# 필수 검사로 둘 이름은 마지막 작업 `L1` 하나다.
+name: v2.1.0 L1
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: v210-l1-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: 린트 · 타입
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --extra dev
+      - run: uv run ruff check .
+      - run: uv run ruff format --check app tests alembic scripts .github/scripts
+      - run: uv run mypy app
+
+  # 단위와 API 계약(400 · 403 · 409 …), 비밀값 · 환자 정보가 새지 않는지까지 여기서 본다
+  unit:
+    name: 단위 · API (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 의료진
+            args: tests/clinician
+          - name: 운영콘솔 1
+            args: tests/console --splits 2 --group 1
+          - name: 운영콘솔 2
+            args: tests/console --splits 2 --group 2
+          # 로그인 · 세션, 토큰, 문서 인입, 감사 기록, 워커, 문구. 빼는 것은 v2.1.0 화면이
+          # 쓰지 않는 옛 MA 문서 화면 시험이고 L2(ci.yml)가 돌린다
+          - name: 공용
+            args: >-
+              tests
+              --ignore=tests/clinician --ignore=tests/console
+              --ignore=tests/integration --ignore=tests/e2e --ignore=tests/verify
+              --ignore=tests/test_csv_export.py --ignore=tests/test_documents_api.py
+              --ignore=tests/test_embed.py --ignore=tests/test_locations.py
+              --ignore=tests/test_pages_api.py --ignore=tests/test_schemas_api.py
+              --ignore=tests/test_schema_service.py --ignore=tests/test_summary.py
+              --ignore=tests/test_usage_report.py
+              --ignore=tests/test_viewer_token_url.py
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --extra dev
+      - run: uv run pytest -q -n 4 --junitxml=junit.xml ${{ matrix.args }}
+      - if: always()
+        run: python3 .github/scripts/summary.py "${{ matrix.name }}" junit.xml
+
+  migrations:
+    name: DB 올리기 · 되돌리기
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: mr_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:test@localhost:5433/mr_test
+      ENGINE_VENDOR_BASE_URL: http://127.0.0.1:9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --extra dev
+      # 마지막 리비전을 올리고 되돌리고 다시 올린다. 병원은 PostgreSQL, 로컬은 SQLite
+      - name: 되돌리기(SQLite)
+        env:
+          DATABASE_URL: sqlite+aiosqlite:///./migration.db
+        run: |
+          uv run alembic upgrade head
+          uv run alembic downgrade -1
+          uv run alembic upgrade head
+      - name: 되돌리기(PostgreSQL)
+        env:
+          DATABASE_URL: postgresql+asyncpg://postgres:test@localhost:5433/mr_migration
+        run: |
+          PGPASSWORD=test psql -h localhost -p 5433 -U postgres -c 'create database mr_migration'
+          uv run alembic upgrade head
+          uv run alembic downgrade -1
+          uv run alembic upgrade head
+      - name: PostgreSQL 통합
+        run: >-
+          uv run pytest -q --junitxml=junit.xml
+          --ignore=tests/integration/test_postgresql_roundtrip.py tests/integration
+      - name: PostgreSQL 새 설치와 재기동
+        env:
+          PG_ROUNDTRIP: "1"
+        run: uv run pytest -q -s tests/integration/test_postgresql_roundtrip.py
+      - if: always()
+        run: python3 .github/scripts/summary.py "PostgreSQL 통합" junit.xml
+
+  smb:
+    name: 받는 곳 (Samba)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TEST: tests/console/test_smb_real_server.py
+      ENGINE_VENDOR_BASE_URL: http://127.0.0.1:9
+    steps:
+      - uses: actions/checkout@v4
+      # 받는 곳 직접 접속이 아직 없는 브랜치에서는 아무것도 하지 않는다
+      - id: has
+        run: |
+          if [ -f "$TEST" ]; then echo "yes=1" >> "$GITHUB_OUTPUT"
+          else echo "받는 곳 직접 접속이 없는 브랜치" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+      - if: steps.has.outputs.yes
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - if: steps.has.outputs.yes
+        run: uv sync --frozen --extra dev
+      # 시험이 끝나면 사라지는 서버. 설정은 samba.sh 에 있다. 계정과 파일은 합성이다
+      - name: 파일 서버 띄우기
+        if: steps.has.outputs.yes
+        run: |
+          pw=$(openssl rand -hex 12); echo "::add-mask::$pw"
+          echo "TEST_SMB_PASSWORD=$pw" >> "$GITHUB_ENV"
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends samba
+          sudo systemctl stop smbd nmbd || true
+          sudo useradd -M -s /usr/sbin/nologin scansvc
+          sudo mkdir -p /srv/scan/opd && sudo chown -R scansvc /srv/scan
+          printf '%s\n%s\n' "$pw" "$pw" | sudo smbpasswd -s -a scansvc
+          sudo bash .github/scripts/samba.sh start
+      - if: steps.has.outputs.yes
+        env:
+          TEST_SMB_PATH: \\127.0.0.1\scan\opd
+          TEST_SMB_ACCOUNT: scansvc
+          TEST_SMB_PORT: "4455"
+          TEST_SMB_CONTROL: sudo bash .github/scripts/samba.sh
+        run: uv run pytest -q --junitxml=junit.xml "$TEST"
+      - if: always() && steps.has.outputs.yes
+        run: python3 .github/scripts/summary.py "받는 곳 (Samba)" junit.xml
+
+  pick:
+    name: 브라우저 시험 고르기
+    runs-on: ubuntu-latest
+    outputs:
+      files: ${{ steps.pick.outputs.files }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: pick
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^' }}
+        run: |
+          files=$(python3 .github/scripts/pick_e2e.py "$BASE")
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          echo "브라우저 시험: $files" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  e2e:
+    name: 브라우저 (${{ matrix.file }})
+    needs: pick
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        file: ${{ fromJSON(needs.pick.outputs.files) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --extra dev
+      - run: uv run playwright install --with-deps chromium
+      - run: >-
+          uv run pytest -q -m e2e --junitxml=junit.xml
+          tests/e2e/${{ matrix.file }}.py
+      - if: always()
+        run: python3 .github/scripts/summary.py "${{ matrix.file }}" junit.xml
+
+  l1:
+    name: L1
+    if: always()
+    needs: [checks, unit, migrations, smb, pick, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done

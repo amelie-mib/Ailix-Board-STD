@@ -1,0 +1,145 @@
+From f9dee7e5bf9cb55351d453db499ec3cc9172ccbd Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 23:26:03 +0900
+Subject: [PATCH] =?UTF-8?q?fix(clinician):=20300=EA=B0=9C=EB=A5=BC=20?=
+ =?UTF-8?q?=EB=84=98=EA=B2=8C=20=EA=B3=A0=EB=A5=B4=EB=A9=B4=20=EC=A0=91?=
+ =?UTF-8?q?=EC=88=98=20=EB=AA=A9=EB=A1=9D=EC=97=90=20=ED=95=9C=20=ED=8C=8C?=
+ =?UTF-8?q?=EC=9D=BC=EB=8F=84=20=EB=8B=B4=EC=A7=80=20=EC=95=8A=EC=9D=8C?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+문서접수에서 300개를 넘게 고르면 앞 300개를 담고 나머지만 막던 것을
+고쳤다. 고른 묶음 전체를 담지 않고 '한 번에 300개까지 접수할 수
+있습니다.'를 보인다. 일괄 올리기도 300개를 넘는 폴더는 담지 않는다.
+서버는 이미 301개를 422 CASE_LIMIT 로 거절한다(tests/clinician/test_intake.py).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/static/js/clinician/intake.js b/app/static/js/clinician/intake.js
+index 8ada414ab..ae0081a98 100644
+--- a/app/static/js/clinician/intake.js
++++ b/app/static/js/clinician/intake.js
+@@ -345,13 +345,14 @@ async function add(list) {
+     view.zoneNote.textContent = '';
+     const rejected = [];
+     const seen = new Set(view.files.map((f) => f.hash).filter(Boolean));
++    // 300개를 넘게 고르면 앞 300개만 담지 않고 아무 것도 담지 않는다(실서버 2차 시험 4)
++    if (view.files.length + list.length > max) {
++        view.zoneNote.textContent = t('clinician.intake.count_over', { count: max });
++        note(['COUNT']);
++        return;
++    }
+     view.checking += 1;
+     for (const file of list) {
+-        if (view.files.length >= max) {
+-            view.zoneNote.textContent = t('clinician.intake.count_over', { count: max });
+-            rejected.push('COUNT');
+-            continue;
+-        }
+         const row = { file, name: file.name, key: `f${view.files.length}-${Math.random().toString(36).slice(2, 8)}`, state: 'before', code: null };
+         view.files.push(row);
+         const result = await check(file, seen);
+@@ -383,6 +384,12 @@ async function addFolders(entries) {
+             view.zoneNote.textContent = t('clinician.intake.folders_over', { count: limits.bulkFolders });
+             break;
+         }
++        // 폴더별 300개도 같은 규칙: 넘는 폴더는 한 파일도 담지 않는다
++        if (files.length > limits.maxFiles) {
++            view.zoneNote.textContent = t('clinician.intake.count_over', { count: limits.maxFiles });
++            rejected.push('COUNT');
++            continue;
++        }
+         const folder = { name, files: [], state: 'before', code: null, key: `d${view.folders.length}` };
+         const match = FOLDER_RULE.exec(name);
+         if (!match) { folder.state = 'blocked'; folder.code = 'FOLDER'; }
+@@ -392,7 +399,7 @@ async function addFolders(entries) {
+             folder.visit = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+         }
+         const seen = new Set();
+-        for (const file of files.slice(0, limits.maxFiles)) {
++        for (const file of files) {
+             const result = await check(file, seen);
+             if (result.hash && !result.code) seen.add(result.hash);
+             if (result.code) {
+@@ -401,7 +408,6 @@ async function addFolders(entries) {
+             }
+             folder.files.push({ file, name: file.name, key: `f${folder.files.length}`, state: 'before', code: result.code });
+         }
+-        if (files.length > limits.maxFiles) { folder.state = 'blocked'; folder.code = folder.code || 'COUNT'; rejected.push('COUNT'); }
+         view.folders.push(folder);
+     }
+     view.checking -= 1;
+diff --git a/tests/e2e/test_clinician_bundle3.py b/tests/e2e/test_clinician_bundle3.py
+index 33061e1bb..ac8623032 100644
+--- a/tests/e2e/test_clinician_bundle3.py
++++ b/tests/e2e/test_clinician_bundle3.py
+@@ -1434,3 +1434,65 @@ def test_resume_without_setup_never_requests_clinical_detail(page: Page) -> None
+     page.goto(base(page) + "/mediup/cases/new?case=synthetic")
+     page.wait_for_url("**/mediup/unavailable**")
+     assert details == []
++
++
++# ---------------------------------------------------------------- 03.02 개수
++
++
++def _tiny_pdfs(folder: Path, count: int, tag: str) -> list[str]:
++    """서로 다른 작은 합성 PDF. 같은 내용이면 중복으로 막혀 개수를 셀 수 없다"""
++    folder.mkdir(parents=True, exist_ok=True)
++    paths = []
++    for i in range(count):
++        path = folder / f"synthetic-{tag}-{i:03}.pdf"
++        path.write_bytes(f"%PDF-1.4\n% synthetic {tag} {i}\n%%EOF\n".encode())
++        paths.append(str(path))
++    return paths
++
++
++@pytest.mark.parametrize("count", [300, 301])
++def test_intake_over_300_files_adds_none(
++    page: Page, tmp_path: Path, count: int
++) -> None:
++    """03.02(실서버 2차 시험 4): 300개를 넘게 고르면 앞 300개도 담지 않고 안내.
++    300개는 모두 담는다"""
++    sign_in(page, "doc01")
++    page.goto(base(page) + "/mediup/cases/new")
++    page.locator(".cl-intake__zone input[type=file]").set_input_files(
++        _tiny_pdfs(tmp_path, count, "count")
++    )
++    rows = page.locator(".cl-intake__files tbody tr")
++    note = page.locator(".cl-intake__zone-note")
++    if count > 300:
++        expect(note).to_have_text("한 번에 300개까지 접수할 수 있습니다.")
++        expect(rows).to_have_count(0)
++        expect(page.get_by_role("button", name="접수 시작")).to_be_disabled()
++    else:
++        expect(rows).to_have_count(300, timeout=30_000)
++        expect(note).to_have_text("")
++
++
++def test_bulk_folder_over_300_files_adds_none(page: Page, tmp_path: Path) -> None:
++    """03.02 화면 B: 폴더별 300개도 같은 규칙. 넘는 폴더는 한 파일도 담지 않는다"""
++    sign_in(page, "doc01")
++
++    def bulk_on(route: Route) -> None:
++        response = route.fetch()
++        body = response.json()
++        body["bulk"] = True
++        route.fulfill(response=response, json=body)
++
++    page.route("**/api/v2/clinician/intake/setup", bulk_on)
++    root = tmp_path / "bulk"
++    _tiny_pdfs(root / "12345678_20261214", 301, "over")
++    _tiny_pdfs(root / "12345679_20261214", 1, "ok")
++    page.goto(base(page) + "/mediup/cases/new")
++    page.get_by_role("button", name="일괄 올리기").click()
++    page.locator(".cl-intake__zone input[type=file]").set_input_files(str(root))
++    expect(page.locator(".cl-intake__zone-note")).to_have_text(
++        "한 번에 300개까지 접수할 수 있습니다."
++    )
++    rows = page.locator(".cl-intake__files tbody tr")
++    expect(rows).to_have_count(1)
++    expect(rows).to_contain_text("12345679_20261214")
++    expect(rows).not_to_contain_text("12345678_20261214")
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)

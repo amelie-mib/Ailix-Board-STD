@@ -1,0 +1,143 @@
+From 68a8e664a5c65bb79825a667b04b2e2083b2b6ea Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 23:42:47 +0900
+Subject: [PATCH] =?UTF-8?q?fix(console):=20=EC=99=84=EC=A0=84=20=EC=82=AD?=
+ =?UTF-8?q?=EC=A0=9C=EB=A5=BC=20=EC=9A=94=EC=B2=AD=EC=9E=90=EC=9D=98=20?=
+ =?UTF-8?q?=EC=B7=A8=EC=86=8C=20=EA=B8=B0=ED=95=9C(=EC=9A=94=EC=B2=AD=20+?=
+ =?UTF-8?q?=207=EC=9D=BC)=20=EB=92=A4=EB=A1=9C=20=EB=AF=B8=EB=A3=AC?=
+ =?UTF-8?q?=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+기산점이 접수 완료인 보존 기간은 접수 시각부터 세어, 접수와 삭제 요청 사이 간격만큼
+(실서버 시험 약 20분) 요청 + 7일보다 먼저 끝났다. 03.08 '다음 처리 예정'뿐 아니라
+워커의 자동 실행과 [실행] 판정도 같은 retention.evaluate 를 써서 실제 삭제도 일렀다.
+due_of 가 요청 시각 + CANCELLATION_DAYS 보다 이르지 않게 해 표시와 실행이 같은
+기준을 쓴다(12-22 PO).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/services/console/retention.py b/app/services/console/retention.py
+index 6b6dce5d5..735d8d385 100644
+--- a/app/services/console/retention.py
++++ b/app/services/console/retention.py
+@@ -13,6 +13,7 @@
+ 
+ from app.config import settings
+ from app.models.console import DeletionState
++from app.services.mediup.deletion_requests import CANCELLATION_DAYS
+ 
+ AREA = "retention"
+ 
+@@ -258,11 +259,21 @@ def _anchor(item: dict[str, Any], facts: Facts) -> datetime:
+ def due_of(
+     item: dict[str, Any], facts: Facts, policy_applied_at: datetime | None
+ ) -> datetime:
+-    """기간이 끝나는 때. 보존 설정을 적용한 뒤 유예(기본 7일) 전에는 지우지 않는다"""
++    """기간이 끝나는 때. 보존 설정을 적용한 뒤 유예(기본 7일) 전에는 지우지 않는다
++
++    요청자의 취소 기한(요청 시각 + 7일) 전에도 지우지 않는다(12-22 PO). 기산점이
++    접수 완료면 기간이 요청보다 먼저 끝날 수 있다. 03.08 '다음 처리 예정' 표시와
++    자동 · 수동 실행이 모두 이 값을 쓴다.
++    """
+     end = add_period(_anchor(item, facts), item["duration"], item["unit"])
+     if policy_applied_at is not None:
+         end = max(end, policy_applied_at + grace())
+-    return end
++    return max(end, cancel_window_end(facts))
++
++
++def cancel_window_end(facts: Facts) -> datetime:
++    """요청자가 [요청 취소]를 할 수 있는 마지막 때(deletion_requests 와 같은 기준)"""
++    return facts.requested_at + timedelta(days=CANCELLATION_DAYS)
+ 
+ 
+ def _engine_fields(part: dict[str, Any]) -> dict[str, Any]:
+diff --git a/tests/console/test_retention.py b/tests/console/test_retention.py
+index 67b14a1ff..8ddb16010 100644
+--- a/tests/console/test_retention.py
++++ b/tests/console/test_retention.py
+@@ -489,7 +489,8 @@ async def test_each_data_class_is_deleted_when_its_own_period_ends(
+     team = await people(db_session)
+     case = await sealed(db_session, team["kim"], 6, 400)
+     await question(db_session, case)
+-    orig = await request_delete(db_session, case, team["kim"], days=1)
++    # 요청자의 취소 기한(7일)이 지난 요청
++    orig = await request_delete(db_session, case, team["kim"], days=8)
+     assert (await login(client, "pol01")).status_code == 200
+     await set_policy(
+         client,
+@@ -545,7 +546,8 @@ async def test_each_data_class_is_deleted_when_its_own_period_ends(
+     )
+     with pytest.raises(CaseError) as refused:
+         await deletion_requests.cancel(db_session, case, owner)
+-    assert refused.value.code == "PURGE_STARTED"
++    # 완전 삭제는 요청자의 취소 기한 뒤에만 시작하므로 기한이 먼저 막는다(12-22 PO)
++    assert refused.value.code in ("PURGE_STARTED", "CANCELLATION_NOT_ALLOWED")
+     await db_session.rollback()
+     await db_session.refresh(case)
+     await db_session.refresh(orig)
+@@ -580,6 +582,59 @@ async def test_each_data_class_is_deleted_when_its_own_period_ends(
+     }
+ 
+ 
++def test_due_never_comes_before_the_requester_cancel_window() -> None:
++    """12-22 PO: 완전 삭제 예정과 실행은 요청 시각 + 7일(요청자 취소 기한) 이후
++
++    접수 20분 뒤 요청한 건에 '접수 완료부터 7일'을 걸면 기간은 요청 + 7일보다 20분
++    먼저 끝난다. 예정 시각과 실행 판정 모두 취소 기한까지 미룬다.
++    """
++    sealed_at = datetime(2026, 12, 22, 1, 0, tzinfo=UTC)
++    requested = sealed_at + timedelta(minutes=20)
++    window = requested + timedelta(days=deletion_requests.CANCELLATION_DAYS)
++    policy = ret.defaults()
++    for name in ret.CLASSES:
++        policy["classes"][name].update(duration=7, unit="DAY", basis="근거")
++    facts = ret.Facts(
++        requested_at=requested, sealed_at=sealed_at, last_viewed=None, approved_at=None
++    )
++    before = ret.evaluate(policy, facts, window - timedelta(minutes=1), None)
++    assert before.state == ret.WAITING
++    assert before.next_due == window
++    assert {before.classes[n]["due"] for n in ret.CASE_CLASSES} == {window}
++    assert ret.evaluate(policy, facts, window, None).state == ret.DUE
++    # 기간이 취소 기한보다 길면 기간을 따른다
++    policy["classes"]["CHAT"].update(duration=30)
++    later = ret.evaluate(policy, facts, window, None)
++    assert later.classes["CHAT"]["due"] == sealed_at + timedelta(days=30)
++
++
++async def test_worker_waits_for_the_cancel_window_and_shows_it(
++    client: AsyncClient, db_session: AsyncSession
++) -> None:
++    """기간이 이미 지났어도 취소 기한 안에는 자동 실행하지 않고, 03.08 '다음 처리
++    예정'은 요청 + 7일이다(12-22 PO)"""
++    team = await people(db_session)
++    case = await sealed(db_session, team["kim"], 7, 400)
++    orig = await request_delete(db_session, case, team["kim"], days=1)
++    assert (await login(client, "pol01")).status_code == 200
++    await set_policy(client, db_session, all_classes(30, BACKUP={"duration": 30}))
++    window = orig.at.replace(tzinfo=orig.at.tzinfo or UTC) + timedelta(
++        days=deletion_requests.CANCELLATION_DAYS
++    )
++    assert await deletions.run(db_session, "hospital") == 0
++    assert await state_of(db_session, case) == CaseState.SEALED  # type: ignore[union-attr]
++    track = await track_for(db_session, case)
++    assert track.state == ret.WAITING and track.started_at is None
++    listed = (await client.get(DEL, headers=BROWSER)).json()
++    row = next(r for r in listed["rows"] if r["ref"] == deletions.label(track.seq))
++    assert datetime.fromisoformat(row["nextDue"]) == window
++    soon = window - timedelta(minutes=1)
++    assert await deletions.run(db_session, "hospital", soon) == 0
++    assert await state_of(db_session, case) == CaseState.SEALED  # type: ignore[union-attr]
++    assert await deletions.run(db_session, "hospital", window) == 1
++    assert await state_of(db_session, case) == CaseState.PURGED  # type: ignore[union-attr]
++
++
+ def test_every_case_table_belongs_to_a_class_or_the_last_step() -> None:
+     """종류별로 지우는 표와 마지막 단계(purge_case)가 지우는 표가 빠짐없이 나뉜다"""
+     owned = {t for names in tables.CLASS_DELETES.values() for t in names}
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal), docs/design/ma-console-v210.md (internal)

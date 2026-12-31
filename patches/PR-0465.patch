@@ -1,0 +1,667 @@
+From ef36cc632c513401c85e9cd05752330bae0b1b0e Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 14:36:53 +0900
+Subject: [PATCH 1/4] =?UTF-8?q?test(console):=20=EB=AF=B8=EB=A3=AC=20?=
+ =?UTF-8?q?=ED=8C=8C=EC=9D=BC=20=EB=92=A4=20=EA=B0=90=EC=8B=9C=20=EC=A3=BC?=
+ =?UTF-8?q?=EA=B8=B0=20=EC=8B=A4=ED=8C=A8=EA=B0=80=20main=20=EB=8B=A8?=
+ =?UTF-8?q?=EB=8F=85=EC=97=90=EC=84=9C=EB=8F=84=20=EC=83=9D=EA=B8=B0?=
+ =?UTF-8?q?=EB=8A=94=EC=A7=80=20=EC=8B=9C=ED=97=98?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+폴더 규칙을 다시 읽지 않는 main 의 감시를 흉내 내어, 미룬 파일 하나뿐이면 주기가
+끝나고 미룬 뒤 다음 파일을 판정하면 MissingGreenlet 으로 실패함을 확인한다. 고친
+감시에서는 두 파일 모두 미뤄지고 주기가 끝난다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+(cherry picked from commit e4290041acfe6a46de507ba594bb3a87dfa92ca9)
+---
+diff --git a/tests/console/test_watcher.py b/tests/console/test_watcher.py
+index 9abbaad3d..9fe59b85f 100644
+--- a/tests/console/test_watcher.py
++++ b/tests/console/test_watcher.py
+@@ -633,3 +633,43 @@ def changing(
+         stats = await watcher.scan_once(db_session, ORG)
+     assert stats.held == 0 and path.exists()
+     assert await db_session.scalar(select(IntakeFile)) is None
++
++
++async def test_a_deferred_file_does_not_fail_the_rest_of_the_scan(
++    db_session: AsyncSession, root: Path
++) -> None:
++    """앞 건을 읽는 중이라 다시 접수를 미루면 접수 쪽이 rollback 해 세션 행이 만료된다.
++    폴더 규칙을 다시 읽지 않으면(main 의 감시 그대로) 같은 주기의 다음 파일 판정이
++    MissingGreenlet 으로 주기 전체를 실패시킨다. 미룬 파일 하나뿐이면 실패하지 않는다"""
++    await hospital(db_session, root)
++    scan = root / "scan"
++    visit = (accounts.today() + timedelta(days=1)).strftime("%Y%m%d")
++    folder = f"내과/김의료_10231/0012345_{visit}"
++    real = watcher.tree
++    cached: dict[str, watcher.Tree] = {}
++
++    async def first_only(db: AsyncSession, tenant: str, ref: str) -> watcher.Tree:
++        if ref not in cached:
++            cached[ref] = await real(db, tenant, ref)
++        return cached[ref]
++
++    # main 단독: 미룬 파일 하나뿐이면 주기는 끝난다
++    drop(scan, f"{folder}/a.pdf", pdf("합성 가"))
++    assert (await watcher.scan_once(db_session, ORG)).received == 1
++    drop(scan, f"{folder}/b.pdf", pdf("합성 나"))
++    with patch.object(watcher, "tree", first_only):
++        alone = await watcher.scan_once(db_session, ORG)
++    assert (alone.received, alone.waiting) == (0, 1)
++    # main 단독: 미룬 뒤 다음 파일을 판정하면 주기 전체가 실패한다
++    cached.clear()
++    drop(scan, f"{folder}/c.pdf", pdf("합성 다"))
++    with (
++        patch.object(watcher, "tree", first_only),
++        pytest.raises(watcher.ScanFailed, match="MissingGreenlet"),
++    ):
++        await watcher.scan_once(db_session, ORG)
++    await db_session.rollback()
++    # 고친 뒤: 두 파일 모두 미뤄지고 주기는 끝난다
++    fixed = await watcher.scan_once(db_session, ORG)
++    assert (fixed.received, fixed.waiting) == (0, 2)
++    assert len(await cases(db_session)) == 1
+
+
+From da5f4c2ffb9956105459d07a1767c84ba3cde239 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 15:14:54 +0900
+Subject: [PATCH 2/4] =?UTF-8?q?fix(console):=20=EB=8B=A4=EC=8B=9C=20?=
+ =?UTF-8?q?=EC=A0=91=EC=88=98=EB=A1=9C=20=EB=8C=80=EC=B2=B4=EB=90=9C=20?=
+ =?UTF-8?q?=EC=A0=91=EC=88=98=20=EA=B1=B4=EC=9D=84=20=EA=B1=B4=EC=88=98?=
+ =?UTF-8?q?=EC=97=90=EC=84=9C=20=EB=BA=80=EB=8B=A4(Q-321=20PO=20=EA=B2=B0?=
+ =?UTF-8?q?=EC=A0=95)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- 01.01 준비 현황, 04.01 '오늘 진료' 칩과 01.01 배너가 같이 쓰는 오늘 진료 건수,
+  04.01 칩 건수, 01.03 사전 준비율 분모에서 대체된 건을 뺀다. 칸의 합이 합계와 같다
+- 04.01 목록 줄은 이력으로 남기고 '대체됨'(`replaced`)을 붙인다
+- 공용 조건 `case_intake.replaced()`(successors 와 같은 기준). 의료진 03.01 ·
+  03.02b 건수는 의료진 파일이라 바꾸지 않았다
+- 시험: 환자 폴더 PDF 3개 → 01.01 · 04.01 · 01.03 1건
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+(cherry picked from commit a9d3c46314f54fc4c1d4482afe7c64e4c65656fc)
+---
+diff --git a/app/i18n/en.json b/app/i18n/en.json
+index f288135df..dd55a19b1 100644
+--- a/app/i18n/en.json
++++ b/app/i18n/en.json
+@@ -4044,6 +4044,7 @@
+   "console.jobs.unassigned": "Unassigned",
+   "console.jobs.visit_today": "Today {day}",
+   "console.jobs.visit_tomorrow": "Tomorrow {day}",
++  "console.jobs.replaced": "Replaced",
+   "console.jobs.file_added": "Files added",
+   "console.jobs.flagged": "Some content could not be read",
+   "console.jobs.stage_intake": "Intake",
+diff --git a/app/i18n/ko.json b/app/i18n/ko.json
+index 7169a5fe0..7ab54215b 100644
+--- a/app/i18n/ko.json
++++ b/app/i18n/ko.json
+@@ -3946,6 +3946,7 @@
+   "console.jobs.unassigned": "담당 미지정",
+   "console.jobs.visit_today": "오늘 {day}",
+   "console.jobs.visit_tomorrow": "내일 {day}",
++  "console.jobs.replaced": "대체됨",
+   "console.jobs.file_added": "파일 추가",
+   "console.jobs.flagged": "읽지 못한 내용 있음",
+   "console.jobs.stage_intake": "인입",
+diff --git a/app/routers/console_jobs.py b/app/routers/console_jobs.py
+index 7eab84709..f56a827ed 100644
+--- a/app/routers/console_jobs.py
++++ b/app/routers/console_jobs.py
+@@ -29,6 +29,7 @@
+ from app.services.console import jobs as store
+ from app.services.console import violations as violation_store
+ from app.services.mediup import assignment_change, reading_queue
++from app.services.mediup import intake as case_intake
+ 
+ router = APIRouter(prefix="/api/v1/console/jobs", include_in_schema=False)
+ 
+@@ -134,7 +135,11 @@ async def matching(db: DB, tenant: str, text: str) -> tuple[str, Any] | None:
+ 
+ 
+ def row_view(
+-    row: store.Row, tenant: str, everyone: dict[str, Any], refs: dict[int, str]
++    row: store.Row,
++    tenant: str,
++    everyone: dict[str, Any],
++    refs: dict[int, str],
++    gone: set[int] | frozenset[int] = frozenset(),
+ ) -> dict[str, Any]:
+     case = row.case
+     person = store.assignee(case, tenant, everyone)
+@@ -160,6 +165,8 @@ def row_view(
+         "visitTime": None,
+         "stage": row.stage,
+         "fileAdded": store.file_added(case),
++        # 다시 접수로 다음 건에 대체됨. 줄은 이력으로 남고 칩 건수에서 빠진다(12-16 PO)
++        "replaced": case.id in gone,
+         "status": row.status,
+         "at": store.iso(row.job.created_at),
+         "errorRef": refs.get(row.job.seq),
+@@ -275,12 +282,23 @@ def keep(rows: list[store.Row]) -> list[store.Row]:
+         if found is not None
+         else sum(r["openCount"] for r in await violation_groups(db, tenant))
+     )
+-    # 칩 건수(API-ADM-JOB-01 counts). '전체' 말고는 기간과 관계없다
++    # 칩 건수(API-ADM-JOB-01 counts). '전체' 말고는 기간과 관계없다. 다시 접수로
++    # 대체된 건은 줄로 남기되 세지 않는다(12-16 PO)
++    gone = set(
++        await case_intake.successors(
++            db,
++            list({r.case.id for r in [*all_rows, *today_rows, *unassigned_rows]}),
++        )
++    )
++
++    def live(rows: list[store.Row]) -> int:
++        return sum(1 for r in rows if r.case.id not in gone)
++
+     counts = {
+-        "all": len(all_rows),
+-        "today": len(today_rows),
+-        "failed": len(failed_rows),
+-        "unassigned": len(unassigned_rows),
++        "all": live(all_rows),
++        "today": live(today_rows),
++        "failed": live(failed_rows),
++        "unassigned": live(unassigned_rows),
+         "violations": violation_count,
+     }
+     chosen = {
+@@ -311,7 +329,7 @@ def keep(rows: list[store.Row]) -> list[store.Row]:
+     more = offset + PAGE < len(chosen)
+     return reply(
+         {
+-            "items": [row_view(r, tenant, everyone, refs) for r in page],
++            "items": [row_view(r, tenant, everyone, refs, gone) for r in page],
+             "counts": counts,
+             "period": chosen_period,
+             "queueStopped": await queue_stopped(db),
+diff --git a/app/services/console/jobs.py b/app/services/console/jobs.py
+index 10e506068..40e79e706 100644
+--- a/app/services/console/jobs.py
++++ b/app/services/console/jobs.py
+@@ -39,6 +39,7 @@
+ from app.services.console import intake_limit
+ from app.services.console import reassign as routes
+ from app.services.mediup import assignment_change, cases, documents, revisions
++from app.services.mediup import intake as case_intake
+ from app.services.mediup import status as snapshots
+ from app.services.mediup.actor import Actor
+ from app.services.mediup.intake import CaseError
+@@ -295,12 +296,13 @@ def file_added(case: Case) -> bool:
+ async def today_visit_count(db: AsyncSession, tenant: str) -> int:
+     """'오늘 진료' 칩 건수. 01.01 준비 현황 배너가 같은 함수로 센다(TEST-ADM-JOB-04)
+ 
+-    문서 접수 기간과 상관없이 오늘이 진료 예정일인 접수 건이다(Q-122).
++    문서 접수 기간과 상관없이 오늘이 진료 예정일인 접수 건이다(Q-122). 다시 접수로
++    대체된 건은 세지 않는다(12-16 PO).
+     """
+     found = await db.scalar(
+         select(func.count())
+         .select_from(Case)
+-        .where(scope(tenant), Case.visit_date == clock.today())
++        .where(scope(tenant), Case.visit_date == clock.today(), ~case_intake.replaced())
+     )
+     return int(found or 0)
+ 
+diff --git a/app/services/console/overview.py b/app/services/console/overview.py
+index ec96ec54b..33e09ba5d 100644
+--- a/app/services/console/overview.py
++++ b/app/services/console/overview.py
+@@ -173,11 +173,16 @@ async def classify(db: AsyncSession, case: Case) -> str:
+ 
+ async def readiness(db: AsyncSession, tenant: str) -> Readiness | None:
+     """오늘 진료 예정 접수 건(04.01 '오늘 진료'와 같은 범위). 하나라도 판정하지
+-    못하면 None 이다. 일부만 센 수를 그리지 않는다"""
++    못하면 None 이다. 일부만 센 수를 그리지 않는다. 다시 접수로 대체된 건은 세지
++    않아 칸의 합이 합계와 같다(12-16 PO)"""
+     today = accounts.today()
+     cases = list(
+         await db.scalars(
+-            select(Case).where(store.scope(tenant), Case.visit_date == today)
++            select(Case).where(
++                store.scope(tenant),
++                Case.visit_date == today,
++                ~case_intake.replaced(),
++            )
+         )
+     )
+     found = Readiness(total=len(cases))
+diff --git a/app/services/console/usage.py b/app/services/console/usage.py
+index 6304f8fa8..79cd2b81e 100644
+--- a/app/services/console/usage.py
++++ b/app/services/console/usage.py
+@@ -27,6 +27,7 @@
+ from app.services.console import intake
+ from app.services.console import jobs as store
+ from app.services.mediup import approvals, assignment_change, readiness
++from app.services.mediup import intake as case_intake
+ from app.services.tenant_refs import belongs_to
+ 
+ OTHER = "OTHER"
+@@ -269,12 +270,19 @@ def row_for(case: Case) -> Row | None:
+         key = group(found)
+         return rows.setdefault(key, Row(key))
+ 
+-    # 진료 예정 자동 인입 · 마감 전 요약 준비
++    # 진료 예정 자동 인입 · 마감 전 요약 준비. 다시 접수로 대체된 건은 분모에서
++    # 뺀다(12-16 PO). 그 문서는 대체한 건에 옮겨져 그 건으로 센다
+     config = await intake.applied(db, tenant)
++    gone = set(
++        await db.scalars(
++            select(Case.id).where(tenant_cases(tenant), case_intake.replaced())
++        )
++    )
+     scheduled = [
+         c
+         for c in cases
+-        if c.visit_date is not None
++        if c.id not in gone
++        and c.visit_date is not None
+         and start <= c.visit_date <= end
+         and c.channel in store.AUTO_CHANNELS
+         and aware(c.created_at) < mark
+diff --git a/app/services/mediup/intake.py b/app/services/mediup/intake.py
+index f39e5e815..3beb18e72 100644
+--- a/app/services/mediup/intake.py
++++ b/app/services/mediup/intake.py
+@@ -15,10 +15,11 @@
+ from PIL import Image
+ from pypdf import PdfReader
+ from pypdfium2 import PdfiumError
+-from sqlalchemy import delete, select, update
++from sqlalchemy import ColumnElement, delete, exists, select, update
+ from sqlalchemy.dialects.postgresql import insert as pg_insert
+ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+ from sqlalchemy.ext.asyncio import AsyncSession
++from sqlalchemy.orm import aliased
+ from ulid import ULID
+ 
+ from app import i18n
+@@ -247,6 +248,20 @@ async def successor(session: AsyncSession, case_id: int) -> Case | None:
+     return (await successors(session, [case_id])).get(case_id)
+ 
+ 
++def replaced() -> ColumnElement[bool]:
++    """다시 접수로 다음 건에 대체된 접수 건(successors 와 같은 기준)
++
++    자동 인입의 파일 추가와 03.05 재접수 공통. 건수에서 빼고 목록 줄은 이력으로
++    남긴다(12-16 PO).
++    """
++    later = aliased(Case)
++    return exists().where(
++        later.replaces_case_id == Case.id,
++        later.state.in_([CaseState.OPEN, CaseState.SEALED]),
++        later.id.not_in(cases.deletion_requested_ids()),
++    )
++
++
+ async def replacing(
+     session: AsyncSession,
+     prior: Case,
+diff --git a/app/static/js/console/jobs.js b/app/static/js/console/jobs.js
+index 9137b8c84..4b52accac 100644
+--- a/app/static/js/console/jobs.js
++++ b/app/static/js/console/jobs.js
+@@ -239,6 +239,8 @@ export function startJobs() {
+                     h('td', {}, stageText(row.stage),
+                         row.fileAdded ? h('span', { class: 'cs-cell-note' }, t('console.jobs.file_added')) : null),
+                     h('td', {}, statusBadge(row.status),
++                        // 다시 접수로 다음 건에 대체된 줄(이력, 칩 건수에서 빠짐)
++                        row.replaced ? h('span', { class: 'cs-cell-note', dataset: { replaced: 'true' } }, t('console.jobs.replaced')) : null,
+                         // ⑦ 표식이 붙은 완료 행의 보조 문구
+                         row.flagged && row.status === 'COMPLETED' ? h('span', { class: 'cs-cell-note', dataset: { flagged: 'true' } }, t('console.jobs.flagged')) : null),
+                     h('td', { class: 'cs-nowrap' }, clock(row.at)),
+diff --git a/tests/console/test_replaced_counts.py b/tests/console/test_replaced_counts.py
+new file mode 100644
+index 000000000..051921ed0
+--- /dev/null
++++ b/tests/console/test_replaced_counts.py
+@@ -0,0 +1,97 @@
++"""다시 접수로 대체된 접수 건은 건수에서 뺀다(12-16 PO)
++
++환자 폴더에 PDF 3개를 넣으면 자동 인입이 한 파일씩 받아 접수 건 1 → 2 → 3 을 만든다
++(뒤 건이 앞 건을 대체, `replaces_case_id`). 01.01 준비 현황, 01.03 사전 준비율 분모,
++04.01 칩은 1건으로 세고, 04.01 목록 줄은 이력으로 남겨 '대체됨'을 붙인다. 합성
++접수 건만 쓴다.
++"""
++
++from datetime import UTC, datetime, timedelta
++
++from httpx import AsyncClient
++from sqlalchemy.ext.asyncio import AsyncSession
++
++from app.i18n import text
++from app.models.local_account import LocalAccount
++from app.models.mediup import Case, ReadingStatus
++from app.services.console import jobs as store
++from tests.console.conftest import ORG, login, setting
++from tests.console.test_jobs import listing, new_case, row_of, team
++from tests.console.test_overview import AUTO_INTAKE, home
++from tests.console.test_usage import done, seoul, usage_view
++
++DONE = ReadingStatus.DONE
++
++
++async def folder_of_three(
++    db: AsyncSession,
++    owner: LocalAccount,
++    *,
++    visit: int = 0,
++    created: datetime | None = None,
++) -> list[Case]:
++    """자동 인입이 PDF 3개를 받은 결과: 문서 1 · 2 · 3개짜리 접수 건이 앞 건을 대체"""
++    chain: list[Case] = []
++    for no in (1, 2, 3):
++        case = await new_case(
++            db,
++            owner,
++            no,
++            readings=(DONE,) * no,
++            visit=visit,
++            channel="scan",
++            created=created,
++        )
++        if chain:
++            case.replaces_case_id = chain[-1].id
++            case.replace_reason = "DOCUMENTS_CHANGED"
++        chain.append(case)
++    await db.commit()
++    return chain
++
++
++async def test_three_pdfs_count_as_one_case_in_console(
++    client: AsyncClient, db_session: AsyncSession
++) -> None:
++    await setting(db_session, "intake", AUTO_INTAKE)
++    kim = (await team(db_session))["kim"]
++    await folder_of_three(db_session, kim)
++    assert (await login(client, "ops01")).status_code == 200
++
++    # 01.01 준비 현황: 합계 1, 칸의 합이 합계와 같다
++    ready = (await home(client))["readiness"]
++    assert ready["total"] == 1
++    parts = ("ready", "processing", "failed", "reintake", "unreadable")
++    assert sum(ready[k] for k in parts) == ready["total"]
++    assert await store.today_visit_count(db_session, ORG) == 1
++
++    # 04.01: 칩은 1건, 목록 줄은 셋 다 남고 대체된 두 줄에 '대체됨'
++    body = await listing(client)
++    assert body["counts"]["all"] == 1 and body["counts"]["today"] == 1
++    assert len(body["items"]) == 3
++    assert [row_of(body, no)["replaced"] for no in (1, 2, 3)] == [True, True, False]
++    today = await listing(client, chip="TODAY")
++    assert today["counts"]["today"] == 1 and len(today["items"]) == 3
++    assert text("console.jobs.replaced") == "대체됨"
++
++
++async def test_three_pdfs_count_once_in_the_readiness_rate(
++    client: AsyncClient, db_session: AsyncSession
++) -> None:
++    """01.03 사전 준비율 분모 1(대체한 마지막 건)"""
++    await setting(db_session, "intake", AUTO_INTAKE)
++    kim = (await team(db_session))["kim"]
++    created = datetime.now(UTC) - timedelta(days=20)
++    chain = await folder_of_three(db_session, kim, created=created)
++    day = seoul(-2, 12).date()
++    for case in chain:
++        case.visit_date = day
++    db_session.add(done(chain[-1], seoul(-2, 6)))
++    await db_session.commit()
++    assert (await login(client, "ops01")).status_code == 200
++    tiles = (await usage_view(client))["tiles"]
++    assert (tiles["scheduled"], tiles["readyBeforeCutoff"], tiles["readyRate"]) == (
++        1,
++        1,
++        100,
++    )
+
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal), docs/api-map.md (internal), docs/open-questions.md (internal)
+
+From 1143e319c2c2524eed71ed4b0d4a5f5c8c4d2b90 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 16:12:41 +0900
+Subject: [PATCH 3/4] =?UTF-8?q?fix(clinician):=2003.01=20=C2=B7=2003.02b?=
+ =?UTF-8?q?=20=EA=B1=B4=EC=88=98=EC=97=90=EC=84=9C=20=EB=8C=80=EC=B2=B4?=
+ =?UTF-8?q?=EB=90=9C=20=EC=A0=91=EC=88=98=20=EA=B1=B4=EC=9D=84=20=EB=BA=80?=
+ =?UTF-8?q?=EB=8B=A4(Q-321=20PO=20=EA=B2=B0=EC=A0=95)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- 03.01 칩과 준비 현황 배너는 '다시 접수됨' 줄을 세지 않는다. 배너 칸의 합이 합계와
+  같다. 줄은 이력으로 남는다
+- 03.02b 전체 · 자동 · 오늘 건수는 대체된 건을 빼고 센다. 줄('대체됨')은 남고 다음
+  쪽 계산은 줄 수(`listed`)로 한다
+- 시험: 환자 폴더 PDF 3개 → 03.01 · 03.02b 도 1건
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/routers/clinician_cases.py b/app/routers/clinician_cases.py
+index 9dfd7da09..4ae143e31 100644
+--- a/app/routers/clinician_cases.py
++++ b/app/routers/clinician_cases.py
+@@ -520,7 +520,8 @@ async def intake_cases(
+                 "violations": counts["violation"],
+             },
+             "nextOffset": offset + RECEIPT_PAGE
+-            if status != "violation" and offset + RECEIPT_PAGE < counts[status]
++            if status != "violation"
++            and offset + RECEIPT_PAGE < result.listed.get(status, counts[status])
+             else None,
+         }
+     )
+diff --git a/app/services/clinician/cases.py b/app/services/clinician/cases.py
+index f7cc6d79a..a85af1211 100644
+--- a/app/services/clinician/cases.py
++++ b/app/services/clinician/cases.py
+@@ -521,10 +521,16 @@ async def listing(
+         chosen = same_day_order(chosen)
+     page = chosen[offset : offset + PAGE]
+     todays = by_filter["today"]
++
++    def counted(found: list[Row]) -> int:
++        """건수에서 다시 접수로 대체된 건을 뺀다. 목록 줄은 '다시 접수됨' 이력으로
++        남는다(12-16 PO, Q-321)"""
++        return sum(1 for r in found if r.code != "REINTAKEN")
++
+     banner = {
+-        "total": len(todays),
++        "total": counted(todays),
+         "ready": sum(1 for r in todays if r.code == "SUMMARY_READY"),
+-        "draft": sum(1 for r in todays if r.view.get("review") == "DRAFT"),
++        "draft": counted([r for r in todays if r.view.get("review") == "DRAFT"]),
+         "needCheck": sum(1 for r in todays if r.code == "NEEDS_PATIENT_CHECK"),
+         "processing": sum(1 for r in todays if r.code == "PROCESSING"),
+         "reintake": sum(1 for r in todays if r.code == "NEEDS_REINTAKE"),
+@@ -538,7 +544,10 @@ async def listing(
+     )
+     return Listing(
+         items=[r.view for r in page],
+-        counts={key: len(value) for key, value in by_filter.items()},
++        counts={
++            key: len(value) if key == "deleted" else counted(value)
++            for key, value in by_filter.items()
++        },
+         today=banner,
+         deleted_by_others=by_others,
+         next_offset=offset + PAGE if len(chosen) > offset + PAGE else None,
+diff --git a/app/services/clinician/receipt_page.py b/app/services/clinician/receipt_page.py
+index bb7fb8619..d6fde9cc4 100644
+--- a/app/services/clinician/receipt_page.py
++++ b/app/services/clinician/receipt_page.py
+@@ -1,6 +1,6 @@
+ """03.02b 접수 현황. 상태 건수는 SQL에서 집계하고 요청한 쪽만 상세 판정한다."""
+ 
+-from dataclasses import dataclass
++from dataclasses import dataclass, field
+ from datetime import timedelta
+ 
+ from sqlalchemy import String, and_, cast, exists, func, literal, or_, select, update
+@@ -29,9 +29,12 @@
+ @dataclass
+ class Page:
+     items: list[Case]
++    # 칩 건수. 다시 접수로 대체된 건은 세지 않는다(12-16 PO, Q-321)
+     counts: dict[str, int]
+     today: int
+     today_auto: int
++    # 목록 줄 수. 대체된 건도 이력 줄('대체됨')로 남는다. 다음 쪽 계산에 쓴다
++    listed: dict[str, int] = field(default_factory=dict)
+ 
+ 
+ def _scope(me: str, markers: list[str], active: set[str]) -> CTE:
+@@ -139,6 +142,7 @@ def _flags(scope: CTE) -> CTE:
+             s.created_at,
+             s.auto,
+             s.deleted,
++            s.replaced,
+             and_(~s.deleted, ~s.replaced, s.unassigned, ~s.active).label("unassigned"),
+             and_(
+                 eligible, or_(mismatch, and_(ready, or_(key.is_(None), blocked)))
+@@ -231,16 +235,22 @@ async def page(
+             func.count().filter(condition).label(name)
+             for name, condition in groups.items()
+         ),
+-        func.count().filter(recent).label("today"),
+-        func.count().filter(recent, f.auto).label("today_auto"),
++        # 건수는 대체된 건을 빼고 센다(12-16 PO). 목록 줄 수는 위 groups 그대로
++        *(
++            func.count().filter(condition, ~f.replaced).label("n_" + name)
++            for name, condition in groups.items()
++        ),
++        func.count().filter(recent, ~f.replaced).label("today"),
++        func.count().filter(recent, f.auto, ~f.replaced).label("today_auto"),
+     ).select_from(flags)
+     totals = (await db.execute(aggregate)).one()
+     if totals.missing:
+         await _refresh(db, flags)
+         totals = (await db.execute(aggregate)).one()
+-    counts = {name: int(totals._mapping[name]) for name in groups}
++    listed = {name: int(totals._mapping[name]) for name in groups}
++    counts = {name: int(totals._mapping["n_" + name]) for name in groups}
+     items = []
+-    if offset < counts.get(filter_, 0):
++    if offset < listed.get(filter_, 0):
+         source = flags if filter_ in ("reintake", "unassigned") else scope
+         condition = (
+             groups[filter_]
+@@ -261,7 +271,7 @@ async def page(
+                 .limit(PAGE)
+             )
+         )
+-    return Page(items, counts, totals.today, totals.today_auto)
++    return Page(items, counts, totals.today, totals.today_auto, listed)
+ 
+ 
+ async def assignee_confirmations(db: AsyncSession, ids: list[int]) -> set[int]:
+diff --git a/tests/console/test_replaced_counts.py b/tests/console/test_replaced_counts.py
+index 051921ed0..14a934f28 100644
+--- a/tests/console/test_replaced_counts.py
++++ b/tests/console/test_replaced_counts.py
+@@ -1,9 +1,10 @@
+ """다시 접수로 대체된 접수 건은 건수에서 뺀다(12-16 PO)
+ 
+ 환자 폴더에 PDF 3개를 넣으면 자동 인입이 한 파일씩 받아 접수 건 1 → 2 → 3 을 만든다
+-(뒤 건이 앞 건을 대체, `replaces_case_id`). 01.01 준비 현황, 01.03 사전 준비율 분모,
+-04.01 칩은 1건으로 세고, 04.01 목록 줄은 이력으로 남겨 '대체됨'을 붙인다. 합성
+-접수 건만 쓴다.
++(뒤 건이 앞 건을 대체, `replaces_case_id`). 의료진 03.01 칩과 준비 현황 배너, 03.02b
++전체 · 오늘, 운영콘솔 01.01 준비 현황, 01.03 사전 준비율 분모, 04.01 칩은 1건으로
++세고, 목록 줄은 이력으로 남긴다(03.01 '다시 접수됨', 03.02b '대체됨', 04.01 '대체됨').
++합성 접수 건만 쓴다.
+ """
+ 
+ from datetime import UTC, datetime, timedelta
+@@ -14,10 +15,11 @@
+ from app.i18n import text
+ from app.models.local_account import LocalAccount
+ from app.models.mediup import Case, ReadingStatus
++from app.services.console import accounts
+ from app.services.console import jobs as store
+-from tests.console.conftest import ORG, login, setting
++from tests.console.conftest import HOST, ORG, clinical_login, login, make, setting
+ from tests.console.test_jobs import listing, new_case, row_of, team
+-from tests.console.test_overview import AUTO_INTAKE, home
++from tests.console.test_overview import AUTO_INTAKE, CLINICIAN_CASES, home
+ from tests.console.test_usage import done, seoul, usage_view
+ 
+ DONE = ReadingStatus.DONE
+@@ -29,6 +31,7 @@ async def folder_of_three(
+     *,
+     visit: int = 0,
+     created: datetime | None = None,
++    receipt_ref: str | None = None,
+ ) -> list[Case]:
+     """자동 인입이 PDF 3개를 받은 결과: 문서 1 · 2 · 3개짜리 접수 건이 앞 건을 대체"""
+     chain: list[Case] = []
+@@ -42,6 +45,7 @@ async def folder_of_three(
+             channel="scan",
+             created=created,
+         )
++        case.receipt_ref = receipt_ref
+         if chain:
+             case.replaces_case_id = chain[-1].id
+             case.replace_reason = "DOCUMENTS_CHANGED"
+@@ -55,7 +59,30 @@ async def test_three_pdfs_count_as_one_case_in_console(
+ ) -> None:
+     await setting(db_session, "intake", AUTO_INTAKE)
+     kim = (await team(db_session))["kim"]
+-    await folder_of_three(db_session, kim)
++    jung = await make(db_session, "40115", "정접수", role="intake", dept="진료협력센터")
++    await folder_of_three(db_session, kim, receipt_ref=accounts.reference(jung))
++
++    # 의료진 03.01: 칩 · 배너 1건, 배너 칸의 합 = 합계, 줄 셋(둘은 '다시 접수됨')
++    headers = await clinical_login(client, "10231")
++    body = (await client.get(CLINICIAN_CASES, headers=headers)).json()
++    assert body["counts"]["all"] == 1 and body["counts"]["today"] == 1
++    banner = body["today"]
++    assert banner["total"] == 1
++    parts = ("ready", "needCheck", "processing", "reintake")
++    assert sum(banner[k] for k in parts) == banner["total"]
++    assert sorted(i["status"] for i in body["items"]).count("REINTAKEN") == 2
++    assert len(body["items"]) == 3
++    await client.delete(HOST + "/api/v1/clinician/auth/session", headers=headers)
++
++    # 의료진 03.02b: 전체 · 오늘 1건, 줄 셋(둘은 '대체됨')
++    staff = await clinical_login(client, "40115")
++    receipts = await client.get(HOST + "/api/v1/clinician/intake/cases", headers=staff)
++    assert receipts.status_code == 200, receipts.text
++    got = receipts.json()
++    assert got["counts"]["all"] == 1 and got["summary"]["today"] == 1
++    assert len(got["items"]) == 3
++    await client.delete(HOST + "/api/v1/clinician/auth/session", headers=staff)
++
+     assert (await login(client, "ops01")).status_code == 200
+ 
+     # 01.01 준비 현황: 합계 1, 칸의 합이 합계와 같다
+
+
+From 4f1f560fc8e01345edb210ce74ee2c972725c3ab Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 16:13:10 +0900
+Subject: [PATCH 4/4] =?UTF-8?q?docs:=20Q-321=20=EC=9D=98=EB=A3=8C=EC=A7=84?=
+ =?UTF-8?q?=2003.01=20=C2=B7=2003.02b=20=EA=B1=B4=EC=88=98=20=EB=B0=98?=
+ =?UTF-8?q?=EC=98=81=20=EA=B8=B0=EB=A1=9D?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal), docs/open-questions.md (internal)

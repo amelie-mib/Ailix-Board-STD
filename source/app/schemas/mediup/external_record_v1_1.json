@@ -1,0 +1,398 @@
+{
+  "type": "json_schema",
+  "json_schema": {
+    "name": "mediup_external_record_v1_1",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "record_headers": {
+          "type": "array",
+          "description": "One row per document header in this file. A file can hold several documents (for example a referral letter followed by lab reports); list each header separately, in page order. Copy values exactly as printed; leave a value empty when it is not printed.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "document_type": {
+                "type": "string",
+                "description": "Kind of document. Output only one of the following values. referral_letter: 진료의뢰서(요양급여의뢰서, 전원소견서, 진료회송서). medical_opinion: 소견서·진단서(소견서, 진단서). outpatient_note: 외래기록(초진기록, 재진기록, 외래 경과기록). discharge_summary: 퇴원요약지(퇴원기록). operative_note: 수술기록지(수술기록, 시술기록). lab_result: 검사결과지(진단검사, 병리검사, 기능검사 결과). imaging_report: 영상판독지(CT, MRI, 초음파, X선 판독 소견). clinical_other: 그 밖의 진료기록(입원 경과기록, 응급실 기록, 간호기록, 처방전, 투약 내역). other: 진료 기록이 아닌 문서(동의서, 행정·보험·청구 서류, 안내문)."
+              },
+              "issuer": {
+                "type": "string",
+                "description": "Hospital or clinic that issued the document."
+              },
+              "record_date": {
+                "type": "string",
+                "description": "Date the document was written or issued. Date exactly as printed (prefer YYYY-MM-DD when the full date is printed)."
+              },
+              "author": {
+                "type": "string",
+                "description": "Physician who wrote or signed the document."
+              },
+              "patient_name": {
+                "type": "string",
+                "description": "Patient name exactly as printed in this document header. Do not infer or translate. Never output a resident registration number."
+              },
+              "birth_date": {
+                "type": "string",
+                "description": "Patient date of birth exactly as printed. Only a birth date; never a visit, test or issue date. Never output a resident registration number."
+              },
+              "sex": {
+                "type": "string",
+                "description": "Patient sex as printed. Output only F or M."
+              }
+            }
+          }
+        },
+        "referral": {
+          "type": "array",
+          "description": "Reasons for referral and questions the referring physician asks.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string",
+                "description": "Reason for referral or request to the receiving physician, as written."
+              },
+              "question": {
+                "type": "string",
+                "description": "Specific question or request, if separate from the reason."
+              },
+              "record_date": {
+                "type": "string",
+                "description": "Date of the document that states it. Date exactly as printed (prefer YYYY-MM-DD when the full date is printed)."
+              }
+            }
+          }
+        },
+        "plans": {
+          "type": "array",
+          "description": "Treatment plans, recommendations and follow-up instructions.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "plan": {
+                "type": "string",
+                "description": "One plan or recommendation, as written."
+              },
+              "record_date": {
+                "type": "string",
+                "description": "Date of the document that states it. Date exactly as printed (prefer YYYY-MM-DD when the full date is printed)."
+              }
+            }
+          }
+        },
+        "course": {
+          "type": "array",
+          "description": "Clinical course: admissions, treatments and events in time order.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "summary": {
+                "type": "string",
+                "description": "One event or course statement, as written."
+              },
+              "event_date": {
+                "type": "string",
+                "description": "Date the event happened. Date exactly as printed (prefer YYYY-MM-DD when the full date is printed)."
+              },
+              "record_date": {
+                "type": "string",
+                "description": "Date of the document that states it. Date exactly as printed (prefer YYYY-MM-DD when the full date is printed)."
+              }
+            }
+          }
+        },
+        "diagnoses": {
+          "type": "array",
+          "description": "Current diagnoses and problems.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Diagnosis name as written. Keep certainty words such as r/o, suspected, 의증."
+              },
+              "certainty": {
+                "type": "string",
+                "description": "Certainty as written (confirmed, suspected, r/o), if stated."
+              },
+              "onset_date": {
+                "type": "string",
+                "description": "Onset or diagnosis date. Date exactly as printed (prefer YYYY-MM-DD when the full date is printed)."
+              },
+              "record_date": {
+                "type": "string",
+                "description": "Date of the document that states it. Date exactly as printed (prefer YYYY-MM-DD when the full date is printed)."
+              }
+            }
+          }
+        },
+        "past_history": {
+          "type": "array",
+          "description": "Past medical history.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "condition": {
+                "type": "string",
+                "description": "Past condition as written."
+              },
+              "date": {
+                "type": "string",
+                "description": "Date or period, if stated. Date exactly as printed (prefer YYYY-MM-DD when the full date is printed)."
+              }
+            }
+          }
+        },
+        "procedures": {
+          "type": "array",
+          "description": "Operations and procedures performed.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Procedure or operation name as written."
+              },
+              "date": {
+                "type": "string",
+                "description": "Date performed. Date exactly as printed (prefer YYYY-MM-DD when the full date is printed)."
+              }
+            }
+          }
+        },
+        "medications": {
+          "type": "array",
+          "description": "Medications listed in the document, one row per drug.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Drug name as written."
+              },
+              "dose": {
+                "type": "string",
+                "description": "Dose with unit as written (e.g. 5mg)."
+              },
+              "frequency": {
+                "type": "string",
+                "description": "Frequency as written (e.g. 1일 1회, bid)."
+              },
+              "route": {
+                "type": "string",
+                "description": "Route, if stated."
+              },
+              "record_date": {
+                "type": "string",
+                "description": "Date of the document that lists it. Date exactly as printed (prefer YYYY-MM-DD when the full date is printed)."
+              }
+            }
+          }
+        },
+        "allergies": {
+          "type": "array",
+          "description": "Allergies and adverse drug reactions.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "substance": {
+                "type": "string",
+                "description": "Allergen or drug as written."
+              },
+              "reaction": {
+                "type": "string",
+                "description": "Reaction, if stated."
+              }
+            }
+          }
+        },
+        "results": {
+          "type": "array",
+          "description": "Laboratory, imaging and other test results, one row per value.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "test_name": {
+                "type": "string",
+                "description": "Test or item name as written."
+              },
+              "value": {
+                "type": "string",
+                "description": "Result value exactly as printed."
+              },
+              "unit": {
+                "type": "string",
+                "description": "Unit as printed."
+              },
+              "reference_range": {
+                "type": "string",
+                "description": "Reference range as printed."
+              },
+              "flag": {
+                "type": "string",
+                "description": "Abnormal flag as printed (H, L, *), if any."
+              },
+              "test_date": {
+                "type": "string",
+                "description": "Date the test was done. Date exactly as printed (prefer YYYY-MM-DD when the full date is printed)."
+              }
+            }
+          }
+        }
+      },
+      "x-display": {
+        "sections": [
+          {
+            "sectionId": "referral",
+            "code": "42349-1",
+            "order": 1,
+            "title": {
+              "ko": "의뢰 사유와 의뢰 기관 소견",
+              "en": "Referral reason and referring institution findings"
+            },
+            "item": {
+              "ko": "의뢰 사유, 의뢰 기관 소견",
+              "en": "referral reason, referring institution findings"
+            },
+            "itemSubject": {
+              "ko": "의뢰 사유나 의뢰 기관 소견이",
+              "en": "referral reason or referring institution findings"
+            },
+            "sources": [
+              "referral"
+            ],
+            "kind": "narrative"
+          },
+          {
+            "sectionId": "plan",
+            "code": "18776-5",
+            "order": 2,
+            "title": {
+              "ko": "원문에 기재된 향후 계획",
+              "en": "Future plan as recorded"
+            },
+            "item": {
+              "ko": "향후 계획",
+              "en": "future plan"
+            },
+            "itemSubject": {
+              "ko": "향후 계획이",
+              "en": "future plan"
+            },
+            "sources": [
+              "plans"
+            ],
+            "kind": "narrative"
+          },
+          {
+            "sectionId": "course",
+            "code": "8648-8",
+            "order": 3,
+            "title": {
+              "ko": "최근 경과",
+              "en": "Recent course"
+            },
+            "item": {
+              "ko": "경과",
+              "en": "course"
+            },
+            "itemSubject": {
+              "ko": "경과가",
+              "en": "course"
+            },
+            "sources": [
+              "course"
+            ],
+            "kind": "narrative"
+          },
+          {
+            "sectionId": "problems",
+            "code": "11450-4",
+            "order": 4,
+            "title": {
+              "ko": "기록된 진단, 과거력 및 수술",
+              "en": "Recorded diagnoses, history and procedures"
+            },
+            "item": {
+              "ko": "진단, 과거력, 수술",
+              "en": "diagnoses, history or procedures"
+            },
+            "itemSubject": {
+              "ko": "진단이나 과거력, 수술이",
+              "en": "diagnoses, history or procedures"
+            },
+            "sources": [
+              "diagnoses",
+              "past_history",
+              "procedures"
+            ],
+            "kind": "list"
+          },
+          {
+            "sectionId": "medications",
+            "code": "10160-0",
+            "order": 5,
+            "title": {
+              "ko": "투약 기록",
+              "en": "Medications"
+            },
+            "item": {
+              "ko": "투약",
+              "en": "medications"
+            },
+            "itemSubject": {
+              "ko": "투약이",
+              "en": "medications"
+            },
+            "sources": [
+              "medications"
+            ],
+            "kind": "list"
+          },
+          {
+            "sectionId": "allergies",
+            "code": "48765-2",
+            "order": 6,
+            "title": {
+              "ko": "알레르기 및 부작용",
+              "en": "Allergies and adverse reactions"
+            },
+            "item": {
+              "ko": "알레르기, 부작용",
+              "en": "allergies or adverse reactions"
+            },
+            "itemSubject": {
+              "ko": "알레르기나 부작용이",
+              "en": "allergies or adverse reactions"
+            },
+            "sources": [
+              "allergies"
+            ],
+            "kind": "list"
+          },
+          {
+            "sectionId": "results",
+            "code": "30954-2",
+            "order": 7,
+            "title": {
+              "ko": "주요 검사 결과",
+              "en": "Key results"
+            },
+            "item": {
+              "ko": "검사 결과",
+              "en": "results"
+            },
+            "itemSubject": {
+              "ko": "검사 결과가",
+              "en": "results"
+            },
+            "sources": [
+              "results"
+            ],
+            "kind": "list"
+          }
+        ]
+      }
+    }
+  }
+}

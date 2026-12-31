@@ -1,0 +1,849 @@
+From 4663d2602b5f6b6df58889cfb524a30622355408 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 17:26:37 +0900
+Subject: [PATCH] =?UTF-8?q?ci:=20v2.1.0=20PR=20=EC=8B=9C=ED=97=98(L1)?=
+ =?UTF-8?q?=EA=B3=BC=20=EB=B0=A4=20=C2=B7=20=EC=88=98=EB=8F=99=20=EC=8B=9C?=
+ =?UTF-8?q?=ED=97=98(L2)=EC=9D=84=20=EB=82=98=EB=88=88=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- L1: 단위 · API(의료진, 운영콘솔, 공용), DB 올리기와 되돌리기, 바뀐 화면 묶음의
+  브라우저 시험, 로그인부터 복사까지 기본 흐름 1개. 엔진은 합성 서버로 대신한다
+- L2: 브라우저 전체, 1280 · 1600 · 1920 폭, 오프라인 설치 패키지
+- 옛 main 기준 ci.yml 은 지우지 않고 밤 · 수동으로만 돌게 바꾼다
+- 윈도우에서 돌 수 없는 시험은 표식을 달아 로컬에서만 건너뛴다
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/.github/scripts/pick_e2e.py b/.github/scripts/pick_e2e.py
+new file mode 100644
+index 000000000..419999e3f
+--- /dev/null
++++ b/.github/scripts/pick_e2e.py
+@@ -0,0 +1,125 @@
++"""PR 에서 돌릴 브라우저 시험을 바뀐 경로로 고른다(L1). `--all` 은 전부(L2)
++
++기본 흐름(tests/e2e/test_basic_flow.py)은 늘 넣는다. 화면 한 곳의 파일이면 그 묶음만,
++여러 화면이 함께 쓰는 파일이면 그 쪽(의료진 · 운영콘솔) 전부를 고른다. 화면이나
++서버에 닿지 않는 변경(문서, 단위 시험)은 고르지 않는다.
++
++    python .github/scripts/pick_e2e.py origin/main   → ["test_basic_flow", ...]
++"""
++
++import json
++import re
++import subprocess
++import sys
++from pathlib import Path
++
++E2E = Path("tests/e2e")
++FLOW = "test_basic_flow"
++# 떠 있는 서버와 실제 엔진이 있어야 도는 옛 화면 시험. CI 에서 돌지 않는다
++NEEDS_SERVER = {
++    "test_clinician_auth",
++    "test_clinician_ui_base",
++    "test_editing",
++    "test_frontend_requests",
++    "test_print",
++    "test_screens",
++}
++# 화면 폭 시험은 L2 에서만
++NIGHTLY = {"test_widths"}
++
++B2, B3, B4, B5, B6, B7, B8 = (f"test_clinician_bundle{n}" for n in range(2, 9))
++EXTRA4 = "test_clinician_engine_vendor3"
++# 의료진 화면 모듈 → 묶음
++CLINICIAN = {
++    "auth": [B2, "test_clinician_session_save"],
++    "session": [B2, "test_clinician_session_save"],
++    "leave": [B6, "test_clinician_session_save"],
++    "cases": [B3],
++    "intake": [B3],
++    "receipts": [B3],
++    "patient": [B3],
++    "remove": [B3],
++    "deleted": [B3],
++    "list-notices": [B3],
++    "summary": [B4, EXTRA4],
++    "documents": [B4, EXTRA4, "test_clinician_doc_types"],
++    "failures": [B4, EXTRA4],
++    "timeline": [B4],
++    "unavailable": [B4],
++    "document": [B5],
++    "page-image": [B5, B6],
++    "source-error": [B5],
++    "pane-overlay": [B5, B8],
++    "review": [B6],
++    "approval": [B6, B7],
++    "compare": [B7],
++    "reprocess": [B7],
++    "history": [B7],
++    "output": [B7],
++    "export": [B7],
++    "print": [B7],
++    "chat": [B8],
++}
++CLINICIAN_API = {
++    "clinician_auth": [B2],
++    "clinician_cases": [B3],
++    "clinician_summary": [B4, EXTRA4],
++    "clinician_pages": [B5],
++    "clinician_review": [B6],
++    "clinician_outputs": [B7],
++    "clinician_chat": [B8],
++}
++
++
++def available() -> set[str]:
++    found = {p.stem for p in E2E.glob("test_*.py")}
++    return found - NEEDS_SERVER - NIGHTLY
++
++
++def pick(paths: list[str], have: set[str]) -> set[str]:
++    clinician = {n for n in have if n.startswith("test_clinician")}
++    console = {n for n in have if n.startswith("test_console")}
++    chosen: set[str] = set()
++    for path in paths:
++        stem = Path(path).stem
++        if re.match(r"tests/e2e/test_", path):
++            chosen.add(stem)
++        elif path.startswith("tests/e2e/console"):
++            chosen |= console
++        elif path.startswith("tests/e2e/"):
++            chosen |= clinician | console
++        elif path.startswith("app/static/js/console/") or path.endswith(
++            ("css/console.css", "templates/console.html")
++        ):
++            chosen |= console
++        elif re.match(r"app/(routers|services)/console", path):
++            chosen |= console
++        elif path.startswith("app/static/js/clinician/"):
++            chosen |= set(CLINICIAN.get(stem, clinician))
++        elif path.startswith("app/routers/clinician"):
++            chosen |= set(CLINICIAN_API.get(stem, clinician))
++        elif re.search(r"clinician", path) and path.startswith("app/"):
++            chosen |= clinician
++        elif path.startswith(("app/", "alembic/", "pyproject.toml", "uv.lock")):
++            # 토큰 · 문구 · 모델 · 공용 서비스
++            chosen |= clinician | console
++    return chosen & have
++
++
++def main() -> None:
++    have = available()
++    if sys.argv[1] == "--all":
++        names = have
++    else:
++        diff = subprocess.run(
++            ["git", "diff", "--name-only", f"{sys.argv[1]}...HEAD"],
++            capture_output=True,
++            text=True,
++            check=True,
++        )
++        names = pick(diff.stdout.splitlines(), have) | {FLOW}
++    print(json.dumps(sorted(names)))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/.github/scripts/summary.py b/.github/scripts/summary.py
+new file mode 100644
+index 000000000..ef8431d0f
+--- /dev/null
++++ b/.github/scripts/summary.py
+@@ -0,0 +1,44 @@
++"""junit 결과를 실행 요약 표 한 줄로 적는다: 시험 수 | 통과 | 실패 | 건너뜀(이유)"""
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++from collections import Counter
++from pathlib import Path
++
++
++def main() -> None:
++    label, path = sys.argv[1], Path(sys.argv[2])
++    if not path.exists():
++        line = f"{label} | 결과 파일 없음 | | | "
++        total = 0
++    else:
++        cases = list(ET.parse(path).getroot().iter("testcase"))
++        total = len(cases)
++        bad = [
++            c
++            for c in cases
++            if c.find("failure") is not None or c.find("error") is not None
++        ]
++        skips = Counter(
++            s.get("message", "") for c in cases if (s := c.find("skipped")) is not None
++        )
++        why = ", ".join(f"{n}건 {m}" for m, n in skips.items())
++        skipped = sum(skips.values())
++        passed = total - len(bad) - skipped
++        line = f"{label} | {total} | {passed} | {len(bad)} | {skipped} {why}"
++        for case in bad:
++            print(f"실패: {case.get('classname')}::{case.get('name')}")
++    text = (
++        "| 묶음 | 시험 수 | 통과 | 실패 | 건너뜀(이유) |\n|---|---|---|---|---|\n"
++        f"| {line} |\n"
++    )
++    print(line)
++    target = os.environ.get("GITHUB_STEP_SUMMARY")
++    if target:
++        with open(target, "a", encoding="utf-8") as out:
++            out.write(text)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index c4d1ddade..68c06c975 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1,10 +1,12 @@
+ # 브라우저 E2E(tests/e2e)는 떠 있는 서버와 EngineVendor 가 필요해 여기서 돌지 않는다
+ name: ci
+ 
++# 옛 main 기준 시험 전체. PR 은 v210-l1.yml 이 막고, 이것은 밤과 수동으로만 돈다
++# (12-21 PO). 막지 않으므로 실패는 보고한다
+ on:
+-  pull_request:
+-  push:
+-    branches: [main]
++  schedule:
++    - cron: "0 17 * * *" # 한국 시각 02:00
++  workflow_dispatch:
+ 
+ concurrency:
+   group: ci-${{ github.ref }}
+diff --git a/.github/workflows/v210-l1.yml b/.github/workflows/v210-l1.yml
+new file mode 100644
+index 000000000..d85aa27ce
+--- /dev/null
++++ b/.github/workflows/v210-l1.yml
+@@ -0,0 +1,173 @@
++# v2.1.0 PR 시험(L1). 엔진은 부르지 않고 합성 응답으로 돈다. 목표 10분 안.
++# 필수 검사로 둘 이름은 마지막 작업 `L1` 하나다.
++name: v2.1.0 L1
++
++on:
++  pull_request:
++  push:
++    branches: [main]
++  workflow_dispatch:
++
++concurrency:
++  group: v210-l1-${{ github.ref }}
++  cancel-in-progress: true
++
++permissions:
++  contents: read
++
++jobs:
++  checks:
++    name: 린트 · 타입
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    steps:
++      - uses: actions/checkout@v4
++      - uses: astral-sh/setup-uv@v6
++        with:
++          enable-cache: true
++      - run: uv sync --frozen --extra dev
++      - run: uv run ruff check .
++      - run: uv run ruff format --check app tests alembic scripts .github/scripts
++      - run: uv run mypy app
++
++  # 단위와 API 계약(400 · 403 · 409 …), 비밀값 · 환자 정보가 새지 않는지까지 여기서 본다
++  unit:
++    name: 단위 · API (${{ matrix.name }})
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    strategy:
++      fail-fast: false
++      matrix:
++        include:
++          - name: 의료진
++            args: tests/clinician
++          - name: 운영콘솔 1
++            args: tests/console --splits 2 --group 1
++          - name: 운영콘솔 2
++            args: tests/console --splits 2 --group 2
++          # 로그인 · 세션, 토큰, 문서 인입, 감사 기록, 워커, 문구. 빼는 것은 v2.1.0 화면이
++          # 쓰지 않는 옛 MA 문서 화면 시험이고 L2(ci.yml)가 돌린다
++          - name: 공용
++            args: >-
++              tests
++              --ignore=tests/clinician --ignore=tests/console
++              --ignore=tests/integration --ignore=tests/e2e --ignore=tests/verify
++              --ignore=tests/test_csv_export.py --ignore=tests/test_documents_api.py
++              --ignore=tests/test_embed.py --ignore=tests/test_locations.py
++              --ignore=tests/test_pages_api.py --ignore=tests/test_schemas_api.py
++              --ignore=tests/test_schema_service.py --ignore=tests/test_summary.py
++              --ignore=tests/test_usage_report.py
++              --ignore=tests/test_viewer_token_url.py
++    steps:
++      - uses: actions/checkout@v4
++      - uses: astral-sh/setup-uv@v6
++        with:
++          enable-cache: true
++      - run: uv sync --frozen --extra dev
++      - run: uv run pytest -q -n 4 --junitxml=junit.xml ${{ matrix.args }}
++      - if: always()
++        run: python3 .github/scripts/summary.py "${{ matrix.name }}" junit.xml
++
++  migrations:
++    name: DB 올리기 · 되돌리기
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    services:
++      postgres:
++        image: postgres:16
++        env:
++          POSTGRES_PASSWORD: test
++          POSTGRES_DB: mr_test
++        ports:
++          - 5433:5432
++        options: >-
++          --health-cmd "pg_isready -U postgres"
++          --health-interval 5s
++          --health-timeout 5s
++          --health-retries 10
++    env:
++      TEST_DATABASE_URL: postgresql+asyncpg://postgres:test@localhost:5433/mr_test
++      ENGINE_VENDOR_BASE_URL: http://127.0.0.1:9
++    steps:
++      - uses: actions/checkout@v4
++      - uses: astral-sh/setup-uv@v6
++        with:
++          enable-cache: true
++      - run: uv sync --frozen --extra dev
++      # 마지막 리비전을 올리고 되돌리고 다시 올린다. 병원은 PostgreSQL, 로컬은 SQLite
++      - name: 되돌리기(SQLite)
++        env:
++          DATABASE_URL: sqlite+aiosqlite:///./migration.db
++        run: |
++          uv run alembic upgrade head
++          uv run alembic downgrade -1
++          uv run alembic upgrade head
++      - name: 되돌리기(PostgreSQL)
++        env:
++          DATABASE_URL: postgresql+asyncpg://postgres:test@localhost:5433/mr_migration
++        run: |
++          PGPASSWORD=test psql -h localhost -p 5433 -U postgres -c 'create database mr_migration'
++          uv run alembic upgrade head
++          uv run alembic downgrade -1
++          uv run alembic upgrade head
++      - name: PostgreSQL 통합
++        run: >-
++          uv run pytest -q --junitxml=junit.xml
++          --ignore=tests/integration/test_postgresql_roundtrip.py tests/integration
++      - name: PostgreSQL 새 설치와 재기동
++        env:
++          PG_ROUNDTRIP: "1"
++        run: uv run pytest -q -s tests/integration/test_postgresql_roundtrip.py
++      - if: always()
++        run: python3 .github/scripts/summary.py "PostgreSQL 통합" junit.xml
++
++  pick:
++    name: 브라우저 시험 고르기
++    runs-on: ubuntu-latest
++    outputs:
++      files: ${{ steps.pick.outputs.files }}
++    steps:
++      - uses: actions/checkout@v4
++        with:
++          fetch-depth: 0
++      - id: pick
++        env:
++          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^' }}
++        run: |
++          files=$(python3 .github/scripts/pick_e2e.py "$BASE")
++          echo "files=$files" >> "$GITHUB_OUTPUT"
++          echo "브라우저 시험: $files" | tee -a "$GITHUB_STEP_SUMMARY"
++
++  e2e:
++    name: 브라우저 (${{ matrix.file }})
++    needs: pick
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    strategy:
++      fail-fast: false
++      matrix:
++        file: ${{ fromJSON(needs.pick.outputs.files) }}
++    steps:
++      - uses: actions/checkout@v4
++      - uses: astral-sh/setup-uv@v6
++        with:
++          enable-cache: true
++      - run: uv sync --frozen --extra dev
++      - run: uv run playwright install --with-deps chromium
++      - run: >-
++          uv run pytest -q -m e2e --junitxml=junit.xml
++          tests/e2e/${{ matrix.file }}.py
++      - if: always()
++        run: python3 .github/scripts/summary.py "${{ matrix.file }}" junit.xml
++
++  l1:
++    name: L1
++    if: always()
++    needs: [checks, unit, migrations, pick, e2e]
++    runs-on: ubuntu-latest
++    steps:
++      - env:
++          RESULTS: ${{ join(needs.*.result, ' ') }}
++        run: |
++          echo "$RESULTS"
++          for r in $RESULTS; do [ "$r" = success ] || exit 1; done
+diff --git a/.github/workflows/v210-l2.yml b/.github/workflows/v210-l2.yml
+new file mode 100644
+index 000000000..612ef68f7
+--- /dev/null
++++ b/.github/workflows/v210-l2.yml
+@@ -0,0 +1,93 @@
++# v2.1.0 밤 · 수동 시험(L2). PR 을 막지 않는다. 옛 시험 묶음은 ci.yml 이 같은 시각에 돈다.
++name: v2.1.0 L2
++
++on:
++  schedule:
++    - cron: "0 17 * * *" # 한국 시각 02:00
++  workflow_dispatch:
++  # 이 파일을 고친 PR 에서만 스스로 확인한다
++  pull_request:
++    paths:
++      - .github/workflows/v210-l2.yml
++
++concurrency:
++  group: v210-l2-${{ github.ref }}
++  cancel-in-progress: true
++
++permissions:
++  contents: read
++
++jobs:
++  pick:
++    name: 브라우저 시험 목록
++    runs-on: ubuntu-latest
++    outputs:
++      files: ${{ steps.pick.outputs.files }}
++    steps:
++      - uses: actions/checkout@v4
++      - id: pick
++        run: echo "files=$(python3 .github/scripts/pick_e2e.py --all)" >> "$GITHUB_OUTPUT"
++
++  e2e:
++    name: 브라우저 전체 (${{ matrix.file }})
++    needs: pick
++    runs-on: ubuntu-latest
++    timeout-minutes: 20
++    strategy:
++      fail-fast: false
++      matrix:
++        file: ${{ fromJSON(needs.pick.outputs.files) }}
++    steps:
++      - uses: actions/checkout@v4
++      - uses: astral-sh/setup-uv@v6
++        with:
++          enable-cache: true
++      - run: uv sync --frozen --extra dev
++      - run: uv run playwright install --with-deps chromium
++      - run: >-
++          uv run pytest -q -m e2e --junitxml=junit.xml
++          tests/e2e/${{ matrix.file }}.py
++      - if: always()
++        run: python3 .github/scripts/summary.py "${{ matrix.file }}" junit.xml
++
++  widths:
++    name: 화면 폭 1280 · 1600 · 1920
++    runs-on: ubuntu-latest
++    timeout-minutes: 20
++    steps:
++      - uses: actions/checkout@v4
++      - uses: astral-sh/setup-uv@v6
++        with:
++          enable-cache: true
++      - run: uv sync --frozen --extra dev
++      - run: uv run playwright install --with-deps chromium
++      - run: uv run pytest -q -m e2e --junitxml=junit.xml tests/e2e/test_widths.py
++      - if: always()
++        run: python3 .github/scripts/summary.py "화면 폭" junit.xml
++
++  package:
++    name: 오프라인 설치 패키지
++    runs-on: ubuntu-latest
++    timeout-minutes: 30
++    steps:
++      - uses: actions/checkout@v4
++      - uses: astral-sh/setup-uv@v6
++      - name: 의존성 버전 고정 확인
++        run: uv lock --check
++      - run: docker build -t mediup:l2 --build-arg APP_REVISION=${{ github.sha }} .
++      # 인터넷 없이 잠근 의존성을 모두 불러오고 새 DB 를 만드는지 본다
++      - name: 네트워크 없이 확인
++        run: |
++          docker run --rm --network none -e ENGINE_VENDOR_BASE_URL=http://127.0.0.1:9 \
++            -e DATABASE_URL=sqlite+aiosqlite:////tmp/check.db mediup:l2 \
++            sh -c 'alembic upgrade head && python -c "import app.main" && python - <<PY
++          import importlib.metadata as m, tomllib
++          locked = {p["name"]: p.get("version") for p in tomllib.load(open("uv.lock", "rb"))["package"]}
++          found = {d.metadata["Name"].lower().replace("_", "-"): d.version for d in m.distributions()}
++          wrong = {n: (v, locked[n]) for n, v in found.items() if n in locked and locked[n] and v != locked[n]}
++          print(len(found), "개 확인, smbprotocol", found.get("smbprotocol", "없음"))
++          assert not wrong, wrong
++          assert ("smbprotocol" in locked) == ("smbprotocol" in found)
++          PY'
++      - name: 이미지 파일 만들기
++        run: docker save mediup:l2 | gzip > mediup.tar.gz && ls -lh mediup.tar.gz && sha256sum mediup.tar.gz
+diff --git a/pyproject.toml b/pyproject.toml
+index cd35a985f..7297a2603 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -70,6 +70,7 @@ markers = [
+     "legacy_ma: 개인 접근이 꺼진 MA 문서 화면 전용",
+     "e2e: 브라우저로 실제 화면을 확인 (서버 필요)",
+     "integration: PostgreSQL 통합 (TEST_DATABASE_URL 필요)",
++    "posix_only: 리눅스에서만 도는 시험(윈도우에서는 건너뜀)",
+ ]
+ # E2E 는 기본 실행에서 뺀다. 서버가 떠 있어야 하고, playwright 의 동기 API 가
+ # asyncio auto 모드의 이벤트 루프와 부딪혀 서버 테스트까지 무너뜨린다.
+diff --git a/tests/conftest.py b/tests/conftest.py
+index cfe93677a..a2af53c21 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -196,3 +196,14 @@ def engine_gate_fresh(monkeypatch: pytest.MonkeyPatch) -> None:
+ 
+     monkeypatch.setattr(engine_gate, "START_INTERVAL_SECONDS", 0.0)
+     engine_gate.gate.__init__()  # type: ignore[misc]
++
++
++def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
++    """윈도우에서 돌 수 없는 시험을 건너뛴다(tests/posix_only.txt, posix_only 표식)"""
++    if os.name != "nt":
++        return
++    listed = (Path(__file__).parent / "posix_only.txt").read_text("utf-8").split()
++    skip = pytest.mark.skip(reason="리눅스 전용(폴더 감시 · 심볼릭 링크)")
++    for item in items:
++        if item.nodeid.split("[")[0] in listed or item.get_closest_marker("posix_only"):
++            item.add_marker(skip)
+diff --git a/tests/e2e/fake_engine.py b/tests/e2e/fake_engine.py
+new file mode 100644
+index 000000000..a845d9e91
+--- /dev/null
++++ b/tests/e2e/fake_engine.py
+@@ -0,0 +1,74 @@
++"""AI 엔진사 엔진 자리에 띄우는 합성 서버. 앱의 접수 → 처리 전 구간을 실제로 태운다
++
++`agent_service` 가 쓰는 v2 응답 모양만 낸다: 에이전트 찾기, 파일 올리기, 작업 만들기,
++작업 읽기, 지우기. 값은 모두 합성이고 올라온 파일의 내용은 읽지 않는다.
++"""
++
++import json
++import re
++import threading
++from collections.abc import Iterator
++from contextlib import contextmanager
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++from itertools import count
++from typing import Any
++
++from tests.mediup.engine_result import record
++
++
++def extract_row(result: dict[str, Any]) -> dict[str, Any]:
++    """정보추출 응답 모양 → 작업의 extract 단계 행"""
++    message = result["choices"][0]["message"]
++    return {
++        "name": "extract",
++        "content": message["content"],
++        "additional_values": message["tool_calls"][0]["function"]["arguments"],
++    }
++
++
++@contextmanager
++def fake_engine(result: dict[str, Any] | None = None) -> Iterator[str]:
++    row = extract_row(result or record())
++    numbers = count(1)
++
++    class Handler(BaseHTTPRequestHandler):
++        def reply(self, body: dict[str, Any], status: int = 200) -> None:
++            data = json.dumps(body, ensure_ascii=False).encode()
++            self.send_response(status)
++            self.send_header("Content-Type", "application/json")
++            self.send_header("Content-Length", str(len(data)))
++            self.end_headers()
++            self.wfile.write(data)
++
++        def drain(self) -> None:
++            self.rfile.read(int(self.headers.get("Content-Length") or 0))
++
++        def do_GET(self) -> None:  # noqa: N802
++            path = self.path.split("?")[0]
++            if found := re.fullmatch(r"/v2/responses/([^/]+)", path):
++                self.reply(
++                    {"id": found[1], "status": "completed", "output": [row]},
++                )
++            else:
++                self.reply({"data": [], "total_count": 0, "has_more": False})
++
++        def do_POST(self) -> None:  # noqa: N802
++            self.drain()
++            kind = self.path.split("?")[0].rsplit("/", 1)[-1]
++            self.reply({"id": f"{kind}-{next(numbers)}", "status": "queued"})
++
++        def do_DELETE(self) -> None:  # noqa: N802
++            self.reply({"deleted": True, "purged_response_ids": []})
++
++        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
++            return
++
++    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
++    thread = threading.Thread(target=server.serve_forever, daemon=True)
++    thread.start()
++    try:
++        yield f"http://127.0.0.1:{server.server_address[1]}"
++    finally:
++        server.shutdown()
++        server.server_close()
++        thread.join(timeout=5)
+diff --git a/tests/e2e/test_basic_flow.py b/tests/e2e/test_basic_flow.py
+new file mode 100644
+index 000000000..e4d3d7ed5
+--- /dev/null
++++ b/tests/e2e/test_basic_flow.py
+@@ -0,0 +1,91 @@
++"""기본 흐름 한 번: 로그인 → 접수 → 환자 확인 → 요약 → 검토 → 승인 → 복사
++
++접수한 파일은 합성 엔진(fake_engine)이 처리한다. 화면 값을 바꿔 치지 않는다. PR 마다
++돈다(L1).
++"""
++
++import re
++from collections.abc import Iterator
++from pathlib import Path
++
++import pytest
++from playwright.sync_api import Browser, Page, expect
++
++from tests.e2e.clinician_seed import PASSWORD
++from tests.e2e.clinician_server import clinician_server
++from tests.e2e.fake_engine import fake_engine
++from tests.mediup.engine_result import record
++from tests.synthetic_pdf import text_pdf
++
++pytestmark = pytest.mark.e2e
++
++
++@pytest.fixture(scope="module")
++def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
++    folder = tmp_path_factory.mktemp("basic-flow")
++    with fake_engine(record("합성환자가", "1965-03-12")) as engine:
++        extra = {
++            "ENGINE_VENDOR_BASE_URL": engine,
++            "AGENT_POLL_SECONDS": "0.2",
++            "POLL_INTERVAL_SECONDS": "1",
++        }
++        with clinician_server(folder, "tests.e2e.clinician_seed", extra) as base:
++            yield base
++
++
++@pytest.fixture
++def page(browser: Browser, server: str) -> Iterator[Page]:
++    context = browser.new_context(viewport={"width": 1440, "height": 900})
++    context.grant_permissions(["clipboard-read", "clipboard-write"], origin=server)
++    tab = context.new_page()
++    errors: list[str] = []
++    tab.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
++    tab.on("pageerror", lambda e: errors.append(str(e)))
++    yield tab
++    context.close()
++    assert not errors, errors
++
++
++def test_from_login_to_copy(page: Page, server: str, tmp_path: Path) -> None:
++    page.goto(server + "/mediup/login")
++    page.wait_for_selector("#cl-auth-box:not([data-pending])")
++    page.fill("#cl-login-id", "doc01")
++    page.fill("#cl-login-password", PASSWORD)
++    page.keyboard.press("Enter")
++    page.wait_for_url("**/mediup/cases**")
++
++    page.goto(server + "/mediup/cases/new")
++    file = tmp_path / "synthetic_flow.pdf"
++    file.write_bytes(text_pdf("synthetic flow 1", "synthetic flow 2"))
++    expect(page.locator("#cl-intake-assignee")).to_have_value(re.compile(".+"))
++    page.locator(".cl-intake__zone input[type=file]").set_input_files(str(file))
++    page.get_by_role("button", name="접수 시작").click()
++    expect(page.locator(".cl-intake .notice").first).to_contain_text("접수 완료")
++
++    # 처리가 끝나면 목록의 행동이 환자 확인으로 바뀐다
++    row = page.locator("tbody tr", has_text="확인하고 열기")
++    page.goto(server + "/mediup/cases")
++    expect(row).to_have_count(1, timeout=60_000)
++    row.get_by_role("button", name="확인하고 열기").click()
++    page.wait_for_url("**/identity**")
++    expect(page.locator(".cl-patient__box").first).to_contain_text("합성환자가")
++    page.locator("#cl-patient-agree").check()
++    page.get_by_role("button", name="환자 확인", exact=True).click()
++
++    page.wait_for_url(re.compile(r".*/mediup/cases/[^/]+/(summary|progress).*"))
++    case = page.url.split("/mediup/cases/")[1].split("/")[0]
++    page.goto(f"{server}/mediup/cases/{case}/summary")
++    expect(page.locator(".cl-summary__text")).to_contain_text("고혈압")
++
++    page.goto(f"{server}/mediup/cases/{case}/review")
++    expect(page.locator("h1.cl-review__h1")).to_have_text("검토 초안")
++    page.locator(".cl-review__check:not([disabled])").first.click()
++    page.get_by_role("button", name="초안 저장").click()
++    page.locator(".action-bar").get_by_role("button", name="초안 승인").click()
++    page.get_by_role("dialog").get_by_role("button", name="초안 승인").click()
++    page.wait_for_url("**/approvals**")
++
++    page.get_by_role("button", name="텍스트 복사").click()
++    page.wait_for_function(
++        "async () => (await navigator.clipboard.readText()).includes('고혈압')"
++    )
+diff --git a/tests/e2e/test_widths.py b/tests/e2e/test_widths.py
+new file mode 100644
+index 000000000..e1653fba4
+--- /dev/null
++++ b/tests/e2e/test_widths.py
+@@ -0,0 +1,98 @@
++"""화면 폭 1280 · 1600 · 1920: 가로로 넘치지 않고 콘솔 오류가 없다(L2, 밤 · 수동)"""
++
++import json
++from collections.abc import Iterator
++from pathlib import Path
++
++import pytest
++from playwright.sync_api import Browser, Page, expect
++
++from tests.e2e.clinician_seed import PASSWORD
++from tests.e2e.clinician_server import clinician_server
++from tests.e2e.console_seed import LOGIN
++
++pytestmark = pytest.mark.e2e
++WIDTHS = [(1280, 800), (1600, 900), (1920, 1080)]
++CASE_SCREENS = ["summary", "documents", "review", "history"]
++CLINICIAN = ["cases", "cases/new"]
++CONSOLE = [
++    "overview", "alerts", "usage", "accounts", "accounts/new", "roles",
++    "access-stop", "reassign", "settings", "apply", "history", "intake", "folders",
++    "retention", "retention/edit", "deletions", "jobs", "queue", "errors", "health",
++    "health/detail", "health/alerts", "health/license", "audit", "audit/export",
++    "system/backups", "system/backups/policy", "system/restore", "system/update",
++    "system/setup", "support", "support/new", "support/bundles", "support/vendor",
++    "support/notices",
++]  # fmt: skip
++
++
++@pytest.fixture(scope="module")
++def clinician(
++    tmp_path_factory: pytest.TempPathFactory,
++) -> Iterator[tuple[str, dict[str, str]]]:
++    folder = tmp_path_factory.mktemp("widths-clinician")
++    with clinician_server(folder, "tests.e2e.clinician_seed_bundle4") as base:
++        yield base, json.loads((Path(folder) / "cases.json").read_text("utf-8"))
++
++
++@pytest.fixture(scope="module")
++def console(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
++    folder = tmp_path_factory.mktemp("widths-console")
++    with clinician_server(folder, "tests.e2e.console_seed") as base:
++        yield base
++
++
++def check(page: Page, url: str) -> None:
++    errors: list[str] = []
++    page.on("pageerror", lambda e: errors.append(str(e)))
++    page.goto(url)
++    expect(page.locator("h1").first).to_be_visible()
++    page.wait_for_load_state("networkidle")
++    extra = page.evaluate(
++        "() => { const root = document.documentElement;"
++        " return root.scrollWidth - root.clientWidth; }"
++    )
++    page.close()
++    assert not errors, errors
++    assert extra <= 0, f"가로로 {extra}px 넘침"
++
++
++@pytest.mark.parametrize(("width", "height"), WIDTHS)
++def test_clinician_screens_fit(
++    browser: Browser,
++    clinician: tuple[str, dict[str, str]],
++    width: int,
++    height: int,
++    subtests: pytest.Subtests,
++) -> None:
++    base, refs = clinician
++    context = browser.new_context(viewport={"width": width, "height": height})
++    page = context.new_page()
++    page.goto(base + "/mediup/login")
++    page.wait_for_selector("#cl-auth-box:not([data-pending])")
++    page.fill("#cl-login-id", "doc01")
++    page.fill("#cl-login-password", PASSWORD)
++    page.keyboard.press("Enter")
++    page.wait_for_url("**/mediup/cases**")
++    paths = CLINICIAN + [f"cases/{refs['ready']}/{name}" for name in CASE_SCREENS]
++    for path in paths:
++        with subtests.test(path=path.replace(refs["ready"], "…"), width=width):
++            check(context.new_page(), f"{base}/mediup/{path}")
++    context.close()
++
++
++@pytest.mark.parametrize(("width", "height"), WIDTHS)
++def test_console_screens_fit(
++    browser: Browser, console: str, width: int, height: int, subtests: pytest.Subtests
++) -> None:
++    context = browser.new_context(viewport={"width": width, "height": height})
++    page = context.new_page()
++    page.goto(console + "/console/login")
++    page.fill("[name=loginId]", LOGIN)
++    page.fill("[name=password]", PASSWORD)
++    page.keyboard.press("Enter")
++    page.wait_for_url(lambda url: "/console/login" not in url)
++    for path in CONSOLE:
++        with subtests.test(path=path, width=width):
++            check(context.new_page(), f"{console}/console/{path}")
++    context.close()
+diff --git a/tests/posix_only.txt b/tests/posix_only.txt
+new file mode 100644
+index 000000000..05faea956
+--- /dev/null
++++ b/tests/posix_only.txt
+@@ -0,0 +1,33 @@
++# 윈도우에서 돌지 않는 시험. 받는 곳 감시가 쓰는 os.O_DIRECTORY 가 없거나 심볼릭 링크를 만들
++# 권한이 없다. 로컬(윈도우)에서만 건너뛰고 판정은 리눅스 CI 로 한다. 새 시험은 이 목록 대신
++# @pytest.mark.posix_only 를 붙인다
++tests/clinician/test_receipt_violations.py::test_violation_filter_lists_folder_groups_without_patient_values
++tests/console/test_batch_queries.py::test_scan_checks_fingerprints_together
++tests/console/test_folders.py::test_clinician_account_makes_a_folder
++tests/console/test_folders.py::test_counts_failed_folders_and_recreate
++tests/console/test_folders.py::test_department_link_cannot_redirect_folder_operations
++tests/console/test_folders.py::test_departments_add_and_rename
++tests/console/test_folders.py::test_suspension_and_default_assignee
++tests/console/test_intake.py::test_source_check_and_guide
++tests/console/test_intake_violations.py::test_clinician_view_scope_and_resolution
++tests/console/test_intake_violations.py::test_expired_violations_are_deleted
++tests/console/test_intake_violations.py::test_seven_codes_with_limits_and_no_patient_values
++tests/console/test_jobs.py::test_no_patient_name_folder_or_file_name_anywhere
++tests/console/test_no_patient_values_sweep.py::test_no_console_get_api_returns_patient_values
++tests/console/test_watcher.py::test_a_deferred_file_does_not_fail_the_rest_of_the_scan
++tests/console/test_watcher.py::test_a_folder_over_the_page_limits_is_held_whole
++tests/console/test_watcher.py::test_a_later_file_over_the_case_pages_is_held
++tests/console/test_watcher.py::test_a_scan_failure_logs_only_department_and_doctor
++tests/console/test_watcher.py::test_archive_cannot_redirect_writes_or_purge
++tests/console/test_watcher.py::test_archive_does_not_move_a_changed_file
++tests/console/test_watcher.py::test_archive_is_purged_after_keep_days
++tests/console/test_watcher.py::test_archive_retries_without_receiving_twice
++tests/console/test_watcher.py::test_auto_intake_case_unit_as_built
++tests/console/test_watcher.py::test_department_folder_and_suspended_doctor
++tests/console/test_watcher.py::test_file_in_doctor_folder_is_received
++tests/console/test_watcher.py::test_files_wait_in_the_folder_while_new_intake_is_limited
++tests/console/test_watcher.py::test_hold_does_not_move_a_replaced_file
++tests/console/test_watcher.py::test_page_preflight_waits_for_the_whole_folder
++tests/console/test_watcher.py::test_rule_breaking_files_are_held
++tests/console/test_watcher.py::test_scan_rejects_links_devices_and_changes
++tests/console/test_watcher.py::test_unreachable_source_keeps_direct_intake

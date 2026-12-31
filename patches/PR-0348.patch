@@ -1,0 +1,956 @@
+From 7a4aa9a20661cbb5d691cbbde8d68c3c6e07235c Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 17:09:04 +0900
+Subject: [PATCH] =?UTF-8?q?fix(mediup):=20=ED=99=94=EB=A9=B4=20=EB=AC=B8?=
+ =?UTF-8?q?=EA=B5=AC=EB=A5=BC=20=EA=B8=B0=ED=9A=8D=20v2.0.0=20=ED=99=94?=
+ =?UTF-8?q?=EB=A9=B4=EA=B3=BC=20=EB=A7=9E=EC=B6=94=EA=B3=A0=20=EB=8B=A8?=
+ =?UTF-8?q?=EC=B6=94=20=ED=8F=AD=20=C2=B7=20=EC=96=B4=EC=A0=88=20=EC=A4=84?=
+ =?UTF-8?q?=EB=B0=94=EA=BF=88=EC=9D=84=20=EA=B3=A0=EC=B9=9C=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- ko.json · en.json 95건을 v2.0.0 화면과 조건별 노출 문구에 맞춘다
+- 문서 접수 안내에 허용 형식을 넣고 쪽 수 상한을 뺀다
+- 복사 실패 상자는 누르면 전체가 선택된다
+- MediUp 화면의 문장은 어절 단위로 줄을 바꾸고, 단추 · 칩 · 단계 표시는 글자 길이에 맞춰 넓어진다
+- 36px 단추 좌우 여백을 디자인 값 14px(--spacing-control-md)로 둔다
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/i18n/en.json b/app/i18n/en.json
+index 1cf0b96ae..799c40c49 100644
+--- a/app/i18n/en.json
++++ b/app/i18n/en.json
+@@ -273,13 +273,13 @@
+   "mediup.list.period_30": "Last 30 days",
+   "mediup.list.period_all": "All time",
+   "mediup.list.empty": "No patient records to show.",
+-  "mediup.list.col_patient": "Patient and case",
++  "mediup.list.col_patient": "Patient",
+   "mediup.list.col_received": "Received",
+   "mediup.list.col_docs": "Documents",
+   "mediup.list.col_state": "Status",
+   "mediup.list.col_open": "Open",
+   "mediup.list.docs": "Files {n} · Pages {p}",
+-  "mediup.list.confirm_open": "Confirm and open",
++  "mediup.list.confirm_open": "Confirm patient",
+   "mediup.list.history": "Processing",
+   "mediup.list.reason": "See reason",
+   "mediup.list.summary": "Summary",
+@@ -295,28 +295,28 @@
+   "mediup.state.processing_pre": "Processing (patient not confirmed)",
+   "mediup.state.action": "Resubmission needed",
+   "mediup.state.deletion_requested": "Deletion requested",
+-  "mediup.state.replaced": "Re-submitted → case {no}",
+-  "mediup.notice.deletion_requested": "Deletion requested. This case can no longer be opened.",
++  "mediup.state.replaced": "Re-submitted → submission {no}",
++  "mediup.notice.deletion_requested": "Deletion requested. Permanent deletion follows after the retention period for each record type.",
+   "mediup.upload.title": "Submit records",
+-  "mediup.upload.lead": "Select one patient's records from other hospitals. Name and date of birth are found in the records and then confirmed.",
+-  "mediup.upload.drop_title": "Choose files from other hospitals or drop them here",
+-  "mediup.upload.drop_help": "Include records of one patient only. Up to {mb} MB per file, {docs} files and {pages} pages per case.",
++  "mediup.upload.lead": "Submit one patient's records from other hospitals. Name and date of birth are found in the records and then confirmed.",
++  "mediup.upload.drop_title": "Choose files or drag them here",
++  "mediup.upload.drop_help": "Accepted formats {formats}, up to {mb} MB per file, {docs} files at most",
+   "mediup.upload.choose": "Choose files",
+-  "mediup.upload.no_add": "Files cannot be added to submitted records. Submit additional records as a new submission.",
++  "mediup.upload.no_add": "Files cannot be added to submitted records. Submit additional files under a new submission number.",
+   "mediup.upload.start": "Start intake",
+   "mediup.upload.selected": "Selected",
+-  "mediup.upload.rejected": "Not accepted",
++  "mediup.upload.rejected": "Cannot be submitted",
+   "mediup.upload.file_ok": "File checked",
+   "mediup.upload.remove": "Remove",
+-  "mediup.upload.bad_type": "File type not accepted",
+-  "mediup.upload.too_large": "Over {mb} MB",
+-  "mediup.upload.duplicate": "Same file selected twice",
+-  "mediup.upload.too_many": "Up to {n} files per submission.",
++  "mediup.upload.bad_type": "Unsupported format ({formats})",
++  "mediup.upload.too_large": "Up to {mb} MB per file",
++  "mediup.upload.duplicate": "This file is already selected",
++  "mediup.upload.too_many": "Up to {n} files can be submitted at once.",
+   "mediup.upload.waiting": "Waiting",
+   "mediup.upload.sending": "Sending",
+   "mediup.upload.received": "Received",
+   "mediup.upload.failed": "Send failed",
+-  "mediup.upload.some_failed": "{n} file(s) could not be sent. You can resend only the failed files.",
++  "mediup.upload.some_failed": "Some files were not sent. Press [Resend failed files] to send them again.",
+   "mediup.upload.retry_failed": "Resend failed files",
+   "mediup.step.sent": "Received",
+   "mediup.step.matching": "Finding patient details",
+@@ -325,81 +325,81 @@
+   "mediup.progress.crumb": "Processing",
+   "mediup.progress.state_processing": "Processing",
+   "mediup.progress.state_ready": "Summary ready",
+-  "mediup.progress.stage_0": "Receiving documents",
+-  "mediup.progress.stage_0_lead": "Name and date of birth are looked up once every file has arrived.",
+-  "mediup.progress.stage_1": "Finding name and date of birth",
+-  "mediup.progress.stage_1_lead": "When this ends, press [Confirm patient]. Patient names and originals stay hidden until then.",
++  "mediup.progress.stage_0": "Sending files",
++  "mediup.progress.stage_0_lead": "When sending ends, name and date of birth are looked up in the records.",
++  "mediup.progress.stage_1": "Finding name and date of birth in the records",
++  "mediup.progress.stage_1_lead": "When they are found, press [Confirm patient]. Patient names and originals stay hidden until then.",
+   "mediup.progress.stage_2": "Patient details found",
+-  "mediup.progress.stage_2_lead": "Confirm the patient to make the summary.",
+-  "mediup.progress.stage_3": "Making the AI summary",
++  "mediup.progress.stage_2_lead": "Press [Confirm patient]. Patient names and originals stay hidden until then.",
++  "mediup.progress.stage_3": "Preparing the AI summary",
+   "mediup.progress.stage_3_lead": "Processing continues if you leave this screen. The status in My patient records changes when it ends.",
+-  "mediup.progress.stage_4": "Summary ready",
++  "mediup.progress.stage_4": "The summary is ready",
+   "mediup.progress.stage_4_lead": "Open the summary and check that it matches the originals.",
+   "mediup.progress.blocked": "Patient could not be confirmed",
+   "mediup.progress.blocked_lead": "Another patient's record is mixed in, or name and date of birth could not be found. See the reason.",
+-  "mediup.progress.all_failed": "Every file failed",
+-  "mediup.progress.all_failed_lead": "Press [Retry] or resubmit as a new submission.",
+-  "mediup.progress.confirm_hint": "[Confirm patient] turns on once details are found in every file.",
++  "mediup.progress.all_failed": "No file could be processed, so name and date of birth cannot be found.",
++  "mediup.progress.all_failed_lead": "Press [Process again] or resubmit under a new submission number.",
++  "mediup.progress.confirm_hint": "[Confirm patient] can be pressed once patient details are found in every file.",
+   "mediup.progress.interrupted_note": "Upload interrupted. It is cleaned up after 24 hours.",
+-  "mediup.progress.retry": "Retry",
++  "mediup.progress.retry": "Process again",
+   "mediup.progress.reason": "See reason",
+   "mediup.progress.open_summary": "Open summary",
+   "mediup.member.matching": "Finding",
+   "mediup.member.matched": "Found",
+   "mediup.member.mismatch": "Mismatch",
+-  "mediup.member.unverifiable": "Unverifiable",
+-  "mediup.member.failed": "Failed",
++  "mediup.member.unverifiable": "Not found",
++  "mediup.member.failed": "Not found (processing failed)",
+   "mediup.member.matching_note": "Looking for name and date of birth",
+   "mediup.member.unverifiable_note": "No name or date of birth; left out of the patient check",
+-  "mediup.member.mismatch_note": "Patient differs from the other files",
+-  "mediup.member.failed_note": "Processing failed; treated as unverifiable",
+-  "mediup.member.closed_note": "Original not opened",
++  "mediup.member.mismatch_note": "Name and date of birth differ from the other files",
++  "mediup.member.failed_note": "Processing failed; left out of the patient check",
++  "mediup.member.closed_note": "Original cannot be opened",
+   "mediup.identity.title": "Confirm patient",
+-  "mediup.identity.lead": "Patient details found in the records. Check they match the patient you are about to review.",
++  "mediup.identity.lead": "Patient details found in the records. Check they match the patient you are about to see.",
+   "mediup.identity.state_done": "Patient details found",
+-  "mediup.identity.representative": "Representative identity",
++  "mediup.identity.representative": "Patient details",
+   "mediup.identity.extracted": "Patient details found in records",
+   "mediup.identity.source": "Source: {file}",
+   "mediup.identity.scope": "Check scope",
+-  "mediup.identity.scope_value": "{n} documents",
+-  "mediup.identity.scope_value_excluded": "{n} documents · {x} unverifiable excluded",
+-  "mediup.identity.scope_help": "Documents without both name and date of birth are excluded as unverifiable.",
++  "mediup.identity.scope_value": "{n} documents with patient details",
++  "mediup.identity.scope_value_excluded": "{n} documents with patient details · {x} without excluded",
++  "mediup.identity.scope_help": "Documents without both name and date of birth are excluded.",
+   "mediup.identity.col_file": "File",
+-  "mediup.identity.col_name": "Found name",
++  "mediup.identity.col_name": "Name",
+   "mediup.identity.col_birth": "Date of birth",
+-  "mediup.identity.col_verdict": "Check status",
+-  "mediup.identity.needs_check": "Check",
++  "mediup.identity.col_verdict": "Compared with other files",
++  "mediup.identity.needs_check": "Match",
+   "mediup.identity.mismatch": "Mismatch (other patient)",
+-  "mediup.identity.unverifiable": "Unverifiable · excluded",
+-  "mediup.identity.attest": "I confirmed the name and date of birth match the patient I am reviewing.",
+-  "mediup.identity.no_original": "Original pages and thumbnails are not shown. Sources show the file name only.",
++  "mediup.identity.unverifiable": "Not found · excluded",
++  "mediup.identity.attest": "The name and date of birth match the patient I am about to see.",
++  "mediup.identity.no_original": "Originals are not shown before the check. Sources show the file name only.",
+   "mediup.identity.confirm": "Confirm patient",
+-  "mediup.identity.wrong": "Wrong patient or details",
++  "mediup.identity.wrong": "Details are different",
+   "mediup.identity.already": "The patient for these documents is confirmed.",
+   "mediup.identity.next": "View processing",
+-  "mediup.identity.blocked_title": "Unverifiable · mixed patients blocked",
+-  "mediup.identity.blocked_notice": "These records cannot be opened because patient details differ or could not be confirmed. Check the files and resubmit as a new submission.",
++  "mediup.identity.blocked_title": "Cannot open: patient details differ",
++  "mediup.identity.blocked_notice": "These records cannot be opened because patient details differ or were not found. Check the files and resubmit under a new submission number.",
+   "mediup.identity.mismatch_files": "{files} mismatch",
+-  "mediup.identity.none_verifiable": "No verifiable document",
+-  "mediup.identity.blocked_help": "Name or date of birth differs from the other files. It cannot be typed in or opened as is. Files missing identity are excluded, not blocked.",
+-  "mediup.identity.file_list": "Check file list",
++  "mediup.identity.none_verifiable": "No document with patient details",
++  "mediup.identity.blocked_help": "This file's name and date of birth differ from the other files, so it cannot be corrected by typing or opened as is. Files without name and date of birth are left out, not blocked.",
++  "mediup.identity.file_list": "View file list",
+   "mediup.deletion.title_short": "Request deletion",
+-  "mediup.deletion.heading": "Request deletion · case {no}",
++  "mediup.deletion.heading": "Request deletion · submission {no}",
+   "mediup.deletion.target": "To delete",
+-  "mediup.deletion.target_value": "Case {no} · {n} documents",
+-  "mediup.deletion.warning": "Once requested, these records cannot be opened. Permanent deletion is done by the server after each record's retention period.",
++  "mediup.deletion.target_value": "Submission {no} · {n} documents",
++  "mediup.deletion.warning": "Once requested, these records can no longer be opened. Permanent deletion runs automatically after the retention period for each record type.",
+   "mediup.deletion.normal": "OK",
+   "mediup.deletion.request": "Request deletion",
+   "mediup.deletion.cancel": "Cancel request",
+   "mediup.deletion.requested_notice": "Deletion is requested for this case. Cancel the request to open it again.",
+   "mediup.reupload.title": "Resubmit",
+-  "mediup.reupload.heading": "Resubmit · case {no}",
+-  "mediup.reupload.lead": "Files cannot be added to submitted records. Submit every needed file again as a new submission. Earlier results are not carried over.",
+-  "mediup.reupload.old_title": "What to do with case {no}",
++  "mediup.reupload.heading": "Resubmit · submission {no}",
++  "mediup.reupload.lead": "Submit every needed file again under a new submission number. The earlier summary and review are not carried over.",
++  "mediup.reupload.old_title": "What to do with submission {no}",
+   "mediup.reupload.keep": "Keep as is (default)",
+-  "mediup.reupload.delete": "Also request deletion",
+-  "mediup.reupload.delete_help": "When the new case's patient check is done, deletion of case {no} is requested. It then cannot be opened.",
+-  "mediup.reupload.mismatch_hint": "If you came here from a mismatch, 'Also request deletion' is recommended.",
++  "mediup.reupload.delete": "Request deletion of the earlier submission",
++  "mediup.reupload.delete_help": "When the new submission's patient check is done, deletion of submission {no} is requested. It then cannot be opened.",
++  "mediup.reupload.mismatch_hint": "If you are resubmitting because patient details differ, 'Request deletion of the earlier submission' is recommended.",
+   "mediup.reupload.button": "Resubmit (new case number)",
+   "mediup.count": "{n}",
+   "mediup.ref_copy": "Copy reference",
+@@ -432,8 +432,8 @@
+   "mediup.summary.none_system": "A system problem stopped the summary. Please try again later.",
+   "mediup.summary.none_no_target": "There is nothing to summarize (only documents outside the summary were received).",
+   "mediup.summary.none_failed_quality": "No text could be read on any page.",
+-  "mediup.summary.open_docs": "See document list",
+-  "mediup.summary.retry": "Retry",
++  "mediup.summary.open_docs": "Open document list",
++  "mediup.summary.retry": "Process again",
+   "mediup.scope.age": "Age {age}",
+   "mediup.scope.included": "{n} documents summarised",
+   "mediup.scope.excluded": "{n} excluded",
+@@ -449,16 +449,16 @@
+   "mediup.cite.written": "Written {date}",
+   "mediup.cite.pane": "Source original",
+   "mediup.cite.source": "Source original",
+-  "mediup.cite.wide": "Wide view of original",
++  "mediup.cite.wide": "Wide view",
+   "mediup.cite.foot": "This is the page with the chosen source.",
+   "mediup.cite.prev": "Previous source",
+   "mediup.cite.next": "Next source",
+   "mediup.cite.not_found": "Not found",
+   "mediup.cite.broken": "Link error",
+-  "mediup.cite.no_page": "This location in the original cannot be opened. Check the whole document or open another source.",
+-  "mediup.cite.cannot_open": "The original of this document cannot be opened.",
++  "mediup.cite.no_page": "This location in the original cannot be opened. Use [Find in document] or [Next source].",
++  "mediup.cite.cannot_open": "The location in the original cannot be opened. You can check the whole document.",
+   "mediup.cite.no_document": "The linked document cannot be found.",
+-  "mediup.cite.in_document": "Check in document",
++  "mediup.cite.in_document": "Find in document",
+   "mediup.orig.count": "Page {page} of {total}",
+   "mediup.orig.prev_page": "Previous page",
+   "mediup.orig.next_page": "Next page",
+@@ -480,12 +480,12 @@
+   "mediup.doc.done": "Processed",
+   "mediup.doc.processing": "Processing",
+   "mediup.doc.failed": "Failed",
+-  "mediup.doc.unverifiable": "Not verifiable",
++  "mediup.doc.unverifiable": "Patient details not found",
+   "mediup.doc.excluded": "Excluded",
+   "mediup.doc.extract_failed": "Extraction failed",
+   "mediup.doc.extract_empty": "Nothing extracted",
+   "mediup.doc.back": "Back",
+-  "mediup.fields.lead": "Check that found values match the original. A value not found does not mean there is no record.",
++  "mediup.fields.lead": "Compare extracted results with the original. A value not found does not mean there is no record.",
+   "mediup.fields.name": "Item",
+   "mediup.fields.value": "Value",
+   "mediup.fields.unit": "Unit",
+@@ -511,15 +511,15 @@
+   "mediup.fail.failed": "Failed {n}",
+   "mediup.fail.col_doc": "Document",
+   "mediup.fail.col_state": "Status",
+-  "mediup.fail.col_use": "Used in",
++  "mediup.fail.col_use": "In summary",
+   "mediup.fail.col_action": "Action",
+-  "mediup.fail.use_summary": "Summary",
+-  "mediup.fail.use_original": "Original only",
+-  "mediup.fail.use_none": "Not used",
+-  "mediup.fail.use_pending": "Not yet used",
++  "mediup.fail.use_summary": "Included",
++  "mediup.fail.use_original": "Original only · not summarized",
++  "mediup.fail.use_none": "Excluded · original cannot be opened",
++  "mediup.fail.use_pending": "Included after processing",
+   "mediup.fail.open": "See original",
+-  "mediup.fail.reason_system": "{file}: a system problem stopped processing. Use [Retry] to request it again.",
+-  "mediup.fail.reason_file": "{file}: the file could not be read. A failed document cannot be matched to the patient, so its original stays closed. Resubmit as a new submission with the right file.",
++  "mediup.fail.reason_system": "{file}: a system problem stopped processing. Press [Process again].",
++  "mediup.fail.reason_file": "{file} failed: the file could not be read. A failed document cannot be matched to the patient, so its original stays closed. Resubmit under a new submission number with the right file.",
+   "mediup.fail.back": "Back to AI summary",
+   "mediup.review.group": "Review",
+   "mediup.review.start": "Start review",
+@@ -538,9 +538,9 @@
+   "mediup.review.base_approval": "Approved version {n}",
+   "mediup.review.lead": "This is the clinician's review draft. Edits are saved apart from the AI result (before edits).",
+   "mediup.review.stale": "A newer AI result {n} exists. To review it, discard this draft and open a new one.",
+-  "mediup.review.conflict_title": "Saved elsewhere first",
+-  "mediup.review.conflict": "{by} saved at {at}. Reload, then edit again. Unsaved edits on this screen will be lost.",
+-  "mediup.review.reload": "Reload",
++  "mediup.review.conflict_title": "Saved in another window first",
++  "mediup.review.conflict": "This differs from the latest version saved by {by} at {at}. Loading the latest version discards my unsaved edits.",
++  "mediup.review.reload": "Load latest version",
+   "mediup.review.save_failed_text": "Could not save. Your input is kept, so press [Save again].",
+   "mediup.review.save_again": "Save again",
+   "mediup.review.lines": "{n} lines",
+@@ -593,8 +593,8 @@
+   "mediup.blocker.docset": "Source documents changed. Compare the new result with this draft.",
+   "mediup.blocker.docset_go": "See new result",
+   "mediup.blocker.identity": "Patient check needed again: unchecked files were added",
+-  "mediup.blocker.unverified": "{n} items need a source check",
+-  "mediup.blocker.not_found_go": "Show items",
++  "mediup.blocker.unverified": "{n} lines still have no confirmed source. Link a source or edit the line.",
++  "mediup.blocker.not_found_go": "Go to the line",
+   "mediup.blocker.other": "Approval is blocked",
+   "mediup.approval.view": "Approved version",
+   "mediup.approval.nav_sub": "Version {n} · approved {at}",
+@@ -627,8 +627,8 @@
+   "mediup.copy.no_auto": "Approval does not enter anything into the EMR. Copy and paste it yourself.",
+   "mediup.copy.back": "Back to version",
+   "mediup.copy.done": "Copied. Check the content after pasting into the EMR.",
+-  "mediup.copy.failed_title": "Could not copy automatically",
+-  "mediup.copy.failed": "Select and copy the text below. It is already selected.",
++  "mediup.copy.failed_title": "Could not copy",
++  "mediup.copy.failed": "Select and copy the text in the box below. Clicking the box selects all of it. Copy with Ctrl+C, then paste into the EMR.",
+   "mediup.copy.format": "Copy format by line",
+   "mediup.copy.format_lead": "Each line follows this format.",
+   "mediup.copy.fmt_header": "Header",
+@@ -649,7 +649,7 @@
+   "mediup.upload.excluded_note": "{n} files that cannot be accepted will be left out.",
+   "mediup.review.nav_start_sub": "Copy to EMR after approval",
+   "mediup.approval.reentry": "Approved version {n}. Its content cannot be changed.",
+-  "mediup.copy.empty": "Nothing to copy. Select sections to copy.",
++  "mediup.copy.empty": "Nothing to copy. Select the scope again.",
+   "mediup.tab_title": "MediUp | Submission {no}",
+   "mediup.error.network": "Could not reach the server. Check the connection and try again.",
+   "mediup.error.forbidden": "You do not have access to this screen.",
+@@ -658,23 +658,23 @@
+   "mediup.error.busy": "Many requests are waiting. Try again shortly.",
+   "mediup.error.server": "The request could not be processed. Try again shortly.",
+   "mediup.error.tell_ref": "If this keeps happening, give the inquiry number to the hospital IT desk.",
+-  "mediup.error.not_found_title": "Screen not found",
+-  "mediup.error.not_found_lead": "The address changed or these records cannot be opened. Open them again from My patient records.",
++  "mediup.error.not_found_title": "Records cannot be opened",
++  "mediup.error.not_found_lead": "Check again from My patient records.",
+   "mediup.review.approval_checking": "Checking the approval result.",
+   "mediup.review.leave_title": "You have unsaved edits",
+-  "mediup.review.leave_body": "Leaving now discards edits made after the last save ({at}).",
++  "mediup.review.leave_body": "Leaving without saving discards the edits. Last saved: {at}",
+   "mediup.review.leave_ok": "Leave without saving",
+   "mediup.review.leave_stay": "Keep editing",
+   "mediup.tabs.other_case": "Another tab has a different patient's records open",
+   "mediup.upload.offline": "Connection lost. Transfer status is checked again once reconnected.",
+   "mediup.adm.nav": "Operations console",
+-  "mediup.adm.no_patient": "Patient record content is not shown on this screen",
++  "mediup.adm.no_patient": "Original files, summaries and conversations are not shown.",
+   "mediup.adm.jobs.title": "Document processing jobs",
+-  "mediup.adm.jobs.lead": "Check each job's stage and failures without patient content.",
+-  "mediup.adm.jobs.search": "Job no., intake no., reference no.",
++  "mediup.adm.jobs.lead": "See which stage each incoming job is in and whether it failed.",
++  "mediup.adm.jobs.search": "Job no., submission no., reference no.",
+   "mediup.adm.jobs.filter_status": "Status",
+-  "mediup.adm.jobs.status_all": "All statuses",
+-  "mediup.adm.jobs.filter_period": "Received",
++  "mediup.adm.jobs.status_all": "Status: all",
++  "mediup.adm.jobs.filter_period": "Submitted",
+   "mediup.adm.jobs.period_today": "Today",
+   "mediup.adm.jobs.period_7": "7 days",
+   "mediup.adm.jobs.period_custom": "Custom",
+@@ -707,8 +707,8 @@
+   "mediup.adm.status.RETRYING": "Retrying",
+   "mediup.adm.status.UNKNOWN": "Unknown",
+   "mediup.adm.job.title": "Failure details",
+-  "mediup.adm.job.lead": "Check the cause and what it means for the results clinicians see.",
+-  "mediup.adm.job.banner_partial": "Only some documents failed. Clinicians can keep using the existing result.",
++  "mediup.adm.job.lead": "See why it failed and how it affects the results clinicians see.",
++  "mediup.adm.job.banner_partial": "Only some documents failed. Earlier results can still be viewed.",
+   "mediup.adm.job.card_job": "Job",
+   "mediup.adm.job.card_result": "Result",
+   "mediup.adm.job.card_cause": "Cause",
+@@ -738,7 +738,7 @@
+   "mediup.adm.job.scope_value": "Decided after engine support is confirmed",
+   "mediup.adm.job.back": "Jobs",
+   "mediup.adm.health.title": "Service and integration status",
+-  "mediup.adm.health.lead": "Check each component's connection and when it was last checked.",
++  "mediup.adm.health.lead": "See each function's connection and when it was last checked.",
+   "mediup.adm.health.banner": "'Unknown' is not healthy. Look at the last check time too.",
+   "mediup.adm.health.card_ai": "Summary, questions",
+   "mediup.adm.health.card_storage": "Storage",
+diff --git a/app/i18n/ko.json b/app/i18n/ko.json
+index 98e291005..1f333a06a 100644
+--- a/app/i18n/ko.json
++++ b/app/i18n/ko.json
+@@ -169,13 +169,13 @@
+   "mediup.list.period_30": "최근 30일",
+   "mediup.list.period_all": "전체 기간",
+   "mediup.list.empty": "표시할 환자 문서가 없습니다.",
+-  "mediup.list.col_patient": "환자와 접수",
++  "mediup.list.col_patient": "환자",
+   "mediup.list.col_received": "접수 시각",
+   "mediup.list.col_docs": "문서",
+   "mediup.list.col_state": "상태",
+   "mediup.list.col_open": "열기",
+   "mediup.list.docs": "{n}건 · {p}쪽",
+-  "mediup.list.confirm_open": "확인 후 열기",
++  "mediup.list.confirm_open": "환자 확인",
+   "mediup.list.history": "처리 내역",
+   "mediup.list.reason": "사유 보기",
+   "mediup.list.summary": "요약",
+@@ -191,28 +191,28 @@
+   "mediup.state.processing_pre": "처리 중(환자 확인 전)",
+   "mediup.state.action": "다시 접수 필요",
+   "mediup.state.deletion_requested": "삭제 요청됨",
+-  "mediup.state.replaced": "다시 접수됨 → 접수 {no}",
+-  "mediup.notice.deletion_requested": "삭제를 요청했습니다. 이 접수는 바로 열 수 없습니다.",
++  "mediup.state.replaced": "다시 접수됨 → 문서 접수 {no}",
++  "mediup.notice.deletion_requested": "삭제를 요청했습니다. 완전 삭제는 기록 종류별 보존 기간이 지난 뒤 처리됩니다.",
+   "mediup.upload.title": "문서 접수",
+-  "mediup.upload.lead": "한 환자의 타병원 기록 파일을 선택해 주세요. 이름과 생년월일은 기록에서 찾은 뒤 확인합니다.",
+-  "mediup.upload.drop_title": "타병원 기록 파일을 선택하거나 이곳에 놓아 주세요",
+-  "mediup.upload.drop_help": "한 환자의 기록만 넣어 주세요. 파일당 {mb}MB, 접수당 {docs}건, {pages}쪽까지 받습니다.",
++  "mediup.upload.lead": "환자 한 명의 타병원 기록을 접수해 주세요. 이름과 생년월일은 기록에서 찾아 확인합니다.",
++  "mediup.upload.drop_title": "파일을 선택하거나 이곳에 끌어다 놓으세요",
++  "mediup.upload.drop_help": "허용 형식 {formats}, 파일당 {mb}MB, 최대 {docs}개",
+   "mediup.upload.choose": "파일 선택",
+-  "mediup.upload.no_add": "이미 접수한 환자 문서에는 파일을 더할 수 없습니다. 추가 기록은 새 문서 접수로 접수해 주세요.",
++  "mediup.upload.no_add": "이미 접수한 환자 문서에는 파일을 더할 수 없습니다. 추가할 파일은 새 접수번호로 접수해 주세요.",
+   "mediup.upload.start": "접수 시작",
+   "mediup.upload.selected": "선택됨",
+-  "mediup.upload.rejected": "접수 불가",
++  "mediup.upload.rejected": "접수할 수 없음",
+   "mediup.upload.file_ok": "파일 확인 완료",
+   "mediup.upload.remove": "파일 제외",
+-  "mediup.upload.bad_type": "받지 않는 파일 형식",
+-  "mediup.upload.too_large": "파일당 {mb}MB 초과",
+-  "mediup.upload.duplicate": "같은 파일이 두 번 선택됨",
+-  "mediup.upload.too_many": "한 접수에 {n}건까지 접수할 수 있습니다.",
++  "mediup.upload.bad_type": "지원하지 않는 형식({formats})",
++  "mediup.upload.too_large": "파일당 {mb}MB까지",
++  "mediup.upload.duplicate": "같은 파일이 이미 선택됨",
++  "mediup.upload.too_many": "한 번에 {n}개까지 접수할 수 있습니다.",
+   "mediup.upload.waiting": "전송 대기",
+   "mediup.upload.sending": "전송 중",
+   "mediup.upload.received": "접수 완료",
+   "mediup.upload.failed": "전송 실패",
+-  "mediup.upload.some_failed": "파일 {n}개를 보내지 못했습니다. 실패한 파일만 다시 보낼 수 있습니다.",
++  "mediup.upload.some_failed": "전송하지 못했습니다. [실패 파일 재전송]을 눌러 다시 보내 주세요.",
+   "mediup.upload.retry_failed": "실패 파일 재전송",
+   "mediup.step.sent": "접수 완료",
+   "mediup.step.matching": "환자 정보 찾기",
+@@ -221,81 +221,81 @@
+   "mediup.progress.crumb": "처리 중",
+   "mediup.progress.state_processing": "처리 중",
+   "mediup.progress.state_ready": "요약 완료",
+-  "mediup.progress.stage_0": "문서를 받고 있습니다",
+-  "mediup.progress.stage_0_lead": "모든 파일이 도착하면 이름과 생년월일을 찾습니다.",
+-  "mediup.progress.stage_1": "이름과 생년월일을 찾고 있습니다",
+-  "mediup.progress.stage_1_lead": "찾기가 끝나면 [환자 확인]을 눌러 주세요. 확인 전에는 환자 이름과 원문을 보여 주지 않습니다.",
++  "mediup.progress.stage_0": "파일을 보내고 있습니다",
++  "mediup.progress.stage_0_lead": "전송이 끝나면 기록에서 이름과 생년월일을 찾습니다.",
++  "mediup.progress.stage_1": "기록에서 이름과 생년월일을 찾고 있습니다",
++  "mediup.progress.stage_1_lead": "다 찾으면 [환자 확인]을 눌러 주세요. 확인 전에는 환자 이름과 원문을 보여 주지 않습니다.",
+   "mediup.progress.stage_2": "환자 정보를 찾았습니다",
+-  "mediup.progress.stage_2_lead": "환자를 확인하면 요약을 만듭니다.",
+-  "mediup.progress.stage_3": "AI 요약을 만들고 있습니다",
++  "mediup.progress.stage_2_lead": "[환자 확인]을 눌러 주세요. 확인 전에는 환자 이름과 원문을 보여 주지 않습니다.",
++  "mediup.progress.stage_3": "AI 요약을 준비하고 있습니다",
+   "mediup.progress.stage_3_lead": "다른 화면으로 가도 처리는 계속됩니다. 끝나면 담당 환자 문서의 상태가 바뀝니다.",
+-  "mediup.progress.stage_4": "요약을 만들었습니다",
++  "mediup.progress.stage_4": "요약이 준비되었습니다",
+   "mediup.progress.stage_4_lead": "요약을 열어 원문과 맞는지 확인해 주세요.",
+   "mediup.progress.blocked": "환자 정보를 확인할 수 없습니다",
+   "mediup.progress.blocked_lead": "다른 환자의 문서가 섞였거나 이름과 생년월일을 찾지 못했습니다. 사유를 확인해 주세요.",
+-  "mediup.progress.all_failed": "모든 파일 처리에 실패했습니다",
+-  "mediup.progress.all_failed_lead": "[다시 처리]를 누르거나 새 문서 접수로 다시 접수해 주세요.",
+-  "mediup.progress.confirm_hint": "모든 파일에서 환자 정보를 찾으면 [환자 확인]이 켜집니다.",
++  "mediup.progress.all_failed": "모든 파일을 처리하지 못해 이름과 생년월일을 찾을 수 없습니다.",
++  "mediup.progress.all_failed_lead": "[다시 처리하기]를 누르거나 새 접수번호로 다시 접수해 주세요.",
++  "mediup.progress.confirm_hint": "모든 파일에서 환자 정보를 찾으면 [환자 확인]을 누를 수 있습니다.",
+   "mediup.progress.interrupted_note": "전송이 끊겼습니다. 24시간 뒤 자동으로 정리됩니다.",
+-  "mediup.progress.retry": "다시 처리",
++  "mediup.progress.retry": "다시 처리하기",
+   "mediup.progress.reason": "사유 확인",
+   "mediup.progress.open_summary": "요약 보기",
+   "mediup.member.matching": "찾는 중",
+   "mediup.member.matched": "찾음",
+   "mediup.member.mismatch": "불일치",
+-  "mediup.member.unverifiable": "확인 불가",
+-  "mediup.member.failed": "처리 실패",
++  "mediup.member.unverifiable": "찾지 못함",
++  "mediup.member.failed": "찾지 못함(처리 실패)",
+   "mediup.member.matching_note": "이름과 생년월일을 찾고 있습니다",
+-  "mediup.member.unverifiable_note": "이름이나 생년월일을 찾지 못해 환자 확인에서 제외합니다",
+-  "mediup.member.mismatch_note": "다른 파일과 환자 정보가 다릅니다",
+-  "mediup.member.failed_note": "처리하지 못했습니다. 확인 불가로 봅니다",
+-  "mediup.member.closed_note": "원문 열기 없음",
++  "mediup.member.unverifiable_note": "이름이나 생년월일이 없어 환자 확인에서 제외",
++  "mediup.member.mismatch_note": "이름과 생년월일이 다른 파일과 다릅니다",
++  "mediup.member.failed_note": "처리하지 못해 환자 확인에서 제외",
++  "mediup.member.closed_note": "원문 열 수 없음",
+   "mediup.identity.title": "환자 확인",
+-  "mediup.identity.lead": "기록에서 찾은 환자 정보입니다. 지금 검토할 환자와 같은지 확인해 주세요.",
++  "mediup.identity.lead": "기록에서 찾은 환자 정보입니다. 지금 볼 환자와 같은지 확인해 주세요.",
+   "mediup.identity.state_done": "환자 정보 찾음",
+-  "mediup.identity.representative": "대표 식별값",
++  "mediup.identity.representative": "환자 정보",
+   "mediup.identity.extracted": "기록에서 찾은 환자 정보",
+   "mediup.identity.source": "출처: {file}",
+   "mediup.identity.scope": "확인 범위",
+-  "mediup.identity.scope_value": "대상 문서 {n}건",
+-  "mediup.identity.scope_value_excluded": "대상 문서 {n}건 · 확인 불가 {x}건 제외",
+-  "mediup.identity.scope_help": "이름과 생년월일을 모두 찾지 못한 문서는 확인 불가로 제외합니다.",
++  "mediup.identity.scope_value": "환자 정보를 찾은 문서 {n}건",
++  "mediup.identity.scope_value_excluded": "환자 정보를 찾은 문서 {n}건 · 찾지 못한 {x}건 제외",
++  "mediup.identity.scope_help": "이름과 생년월일을 모두 찾지 못한 문서는 제외합니다.",
+   "mediup.identity.col_file": "파일",
+-  "mediup.identity.col_name": "찾은 이름",
++  "mediup.identity.col_name": "이름",
+   "mediup.identity.col_birth": "생년월일",
+-  "mediup.identity.col_verdict": "확인 상태",
+-  "mediup.identity.needs_check": "확인 필요",
++  "mediup.identity.col_verdict": "다른 파일과 비교",
++  "mediup.identity.needs_check": "일치",
+   "mediup.identity.mismatch": "불일치(다른 환자)",
+-  "mediup.identity.unverifiable": "확인 불가 · 제외",
+-  "mediup.identity.attest": "지금 검토할 환자의 이름과 생년월일이 일치함을 확인했습니다.",
+-  "mediup.identity.no_original": "원문 본문과 썸네일은 표시하지 않습니다. 출처는 파일명만 표시합니다.",
++  "mediup.identity.unverifiable": "찾지 못함 · 제외",
++  "mediup.identity.attest": "지금 볼 환자와 이름, 생년월일이 같습니다.",
++  "mediup.identity.no_original": "확인 전에는 원문을 보여 주지 않습니다. 출처는 파일명만 표시합니다.",
+   "mediup.identity.confirm": "환자 확인",
+-  "mediup.identity.wrong": "다른 환자 또는 정보 오류",
++  "mediup.identity.wrong": "정보가 다릅니다",
+   "mediup.identity.already": "이 환자 문서는 환자 확인을 마쳤습니다.",
+   "mediup.identity.next": "처리 내역 보기",
+-  "mediup.identity.blocked_title": "식별 불가 · 환자 혼입 차단",
+-  "mediup.identity.blocked_notice": "환자 정보가 서로 다르거나 확인되지 않아 이 문서를 열 수 없습니다. 파일을 확인한 뒤 새 문서 접수로 다시 접수해 주세요.",
++  "mediup.identity.blocked_title": "환자 정보가 달라 열 수 없습니다",
++  "mediup.identity.blocked_notice": "환자 정보가 서로 다르거나 찾지 못해 이 문서를 열 수 없습니다. 파일을 확인한 뒤 새 접수번호로 다시 접수해 주세요.",
+   "mediup.identity.mismatch_files": "{files} 불일치",
+-  "mediup.identity.none_verifiable": "확인할 수 있는 문서 없음",
+-  "mediup.identity.blocked_help": "이름과 생년월일이 다른 파일과 다릅니다. 수기로 입력하거나 그대로 열 수 없습니다. 식별값만 찾지 못한 파일은 차단하지 않고 제외합니다.",
+-  "mediup.identity.file_list": "파일 목록 확인",
++  "mediup.identity.none_verifiable": "환자 정보를 찾은 문서 없음",
++  "mediup.identity.blocked_help": "이 파일의 이름과 생년월일이 다른 파일과 달라 고쳐 입력하거나 그대로 열 수 없습니다. 이름과 생년월일을 찾지 못한 파일은 막지 않고 빼고 진행합니다.",
++  "mediup.identity.file_list": "파일 목록 보기",
+   "mediup.deletion.title_short": "삭제 요청",
+-  "mediup.deletion.heading": "삭제 요청 · 접수 {no}",
++  "mediup.deletion.heading": "삭제 요청 · 문서 접수 {no}",
+   "mediup.deletion.target": "삭제 대상",
+-  "mediup.deletion.target_value": "접수 {no} · 문서 {n}건",
+-  "mediup.deletion.warning": "요청하면 바로 이 문서를 열 수 없습니다. 완전 삭제는 기록별 보존 기간이 지나면 서버가 처리합니다.",
++  "mediup.deletion.target_value": "문서 접수 {no} · 문서 {n}건",
++  "mediup.deletion.warning": "요청하면 바로 이 문서를 열 수 없게 됩니다. 완전 삭제는 기록 종류별 보존 기간이 지난 뒤 자동으로 처리됩니다.",
+   "mediup.deletion.normal": "정상",
+   "mediup.deletion.request": "삭제 요청",
+   "mediup.deletion.cancel": "요청 취소",
+   "mediup.deletion.requested_notice": "삭제가 요청된 접수입니다. 요청을 취소하면 다시 열 수 있습니다.",
+   "mediup.reupload.title": "다시 접수",
+-  "mediup.reupload.heading": "다시 접수 · 접수 {no}",
+-  "mediup.reupload.lead": "이미 접수한 환자 문서에는 파일을 더할 수 없습니다. 필요한 파일 전체를 새 문서 접수로 다시 접수합니다. 기존 결과는 옮겨지지 않습니다.",
+-  "mediup.reupload.old_title": "기존 접수 {no} 처리",
++  "mediup.reupload.heading": "다시 접수 · 문서 접수 {no}",
++  "mediup.reupload.lead": "필요한 파일 전체를 새 접수번호로 다시 접수해 주세요. 기존 요약과 검토 내용은 옮겨지지 않습니다.",
++  "mediup.reupload.old_title": "기존 문서 접수 {no} 처리",
+   "mediup.reupload.keep": "그대로 둠(기본)",
+-  "mediup.reupload.delete": "삭제도 요청",
+-  "mediup.reupload.delete_help": "새 접수의 환자 확인이 끝나면 기존 접수 {no}의 삭제를 요청합니다. 요청하면 기존 접수는 바로 열 수 없습니다.",
+-  "mediup.reupload.mismatch_hint": "불일치로 들어온 경우: '삭제도 요청'을 권장합니다.",
++  "mediup.reupload.delete": "기존 접수 삭제 요청",
++  "mediup.reupload.delete_help": "새 접수의 환자 확인이 끝나면 기존 문서 접수 {no}의 삭제를 요청합니다. 요청하면 기존 접수는 바로 열 수 없습니다.",
++  "mediup.reupload.mismatch_hint": "환자 정보가 달라 다시 접수하는 경우에는 '기존 접수 삭제 요청'을 권장합니다.",
+   "mediup.reupload.button": "다시 접수(새 접수번호로)",
+   "mediup.count": "{n}건",
+   "mediup.ref_copy": "문의번호 복사",
+@@ -328,8 +328,8 @@
+   "mediup.summary.none_system": "시스템 문제로 요약을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.",
+   "mediup.summary.none_no_target": "요약할 문서가 없습니다(요약 대상이 아닌 문서만 접수됨).",
+   "mediup.summary.none_failed_quality": "모든 쪽에서 글자를 인식하지 못했습니다.",
+-  "mediup.summary.open_docs": "문서 목록 보기",
+-  "mediup.summary.retry": "다시 처리",
++  "mediup.summary.open_docs": "문서 목록 열기",
++  "mediup.summary.retry": "다시 처리하기",
+   "mediup.scope.age": "{age}세",
+   "mediup.scope.included": "문서 {n}건 요약",
+   "mediup.scope.excluded": "{n}건 제외",
+@@ -345,16 +345,16 @@
+   "mediup.cite.written": "작성일 {date}",
+   "mediup.cite.pane": "출처 원문",
+   "mediup.cite.source": "출처 원문",
+-  "mediup.cite.wide": "원문 넓게 보기",
++  "mediup.cite.wide": "넓게 보기",
+   "mediup.cite.foot": "선택한 출처가 있는 쪽입니다.",
+   "mediup.cite.prev": "이전 출처",
+   "mediup.cite.next": "다음 출처",
+   "mediup.cite.not_found": "찾지 못함",
+   "mediup.cite.broken": "연결 오류",
+-  "mediup.cite.no_page": "이 내용의 원문 위치를 열 수 없습니다. 문서 전체에서 찾거나 다른 출처를 열 수 있습니다.",
+-  "mediup.cite.cannot_open": "이 문서의 원문을 열 수 없습니다.",
++  "mediup.cite.no_page": "이 내용의 원문 위치를 열 수 없습니다. [문서에서 찾기]나 [다음 출처]로 확인해 주세요.",
++  "mediup.cite.cannot_open": "원문 위치를 열 수 없습니다. 문서 전체에서 확인할 수 있습니다.",
+   "mediup.cite.no_document": "연결된 문서를 찾을 수 없습니다.",
+-  "mediup.cite.in_document": "문서에서 확인",
++  "mediup.cite.in_document": "문서에서 찾기",
+   "mediup.orig.count": "{page} / {total}쪽",
+   "mediup.orig.prev_page": "이전 쪽",
+   "mediup.orig.next_page": "다음 쪽",
+@@ -376,12 +376,12 @@
+   "mediup.doc.done": "처리 완료",
+   "mediup.doc.processing": "처리 중",
+   "mediup.doc.failed": "처리 실패",
+-  "mediup.doc.unverifiable": "확인 불가",
++  "mediup.doc.unverifiable": "환자 정보 찾지 못함",
+   "mediup.doc.excluded": "제외",
+   "mediup.doc.extract_failed": "항목 추출 실패",
+   "mediup.doc.extract_empty": "추출 항목 없음",
+   "mediup.doc.back": "돌아가기",
+-  "mediup.fields.lead": "찾은 값은 원문과 맞는지 확인해 주세요. 찾지 못한 값은 기록이 없다는 뜻이 아닙니다.",
++  "mediup.fields.lead": "추출 결과는 원문과 비교해 확인해 주세요. 찾지 못한 값은 기록이 없다는 뜻이 아닙니다.",
+   "mediup.fields.name": "항목",
+   "mediup.fields.value": "값",
+   "mediup.fields.unit": "단위",
+@@ -407,15 +407,15 @@
+   "mediup.fail.failed": "실패 {n}건",
+   "mediup.fail.col_doc": "문서",
+   "mediup.fail.col_state": "상태",
+-  "mediup.fail.col_use": "현재 사용 여부",
++  "mediup.fail.col_use": "요약에 포함",
+   "mediup.fail.col_action": "조치",
+-  "mediup.fail.use_summary": "요약 사용",
+-  "mediup.fail.use_original": "원문만",
+-  "mediup.fail.use_none": "미사용",
+-  "mediup.fail.use_pending": "아직 미사용",
++  "mediup.fail.use_summary": "포함",
++  "mediup.fail.use_original": "원문만 보기 · 요약 대상 아님",
++  "mediup.fail.use_none": "제외 · 원문 열 수 없음",
++  "mediup.fail.use_pending": "처리 뒤 포함",
+   "mediup.fail.open": "원문 보기",
+-  "mediup.fail.reason_system": "{file}: 시스템 문제로 처리하지 못했습니다. [다시 처리]로 요청할 수 있습니다.",
+-  "mediup.fail.reason_file": "{file}: 파일을 읽지 못했습니다. 처리에 실패한 문서는 환자 정보를 찾지 못해 원문을 열 수 없습니다. 올바른 파일을 넣어 새 문서 접수로 다시 접수해 주세요.",
++  "mediup.fail.reason_system": "{file}: 시스템 문제로 처리하지 못했습니다. [다시 처리하기]를 눌러 주세요.",
++  "mediup.fail.reason_file": "{file} 실패 사유: 파일을 읽지 못함. 처리에 실패한 문서는 환자 정보를 찾지 못해 원문을 열 수 없습니다. 올바른 파일을 포함해 새 접수번호로 다시 접수해 주세요.",
+   "mediup.fail.back": "AI 요약으로",
+   "mediup.review.group": "검토",
+   "mediup.review.start": "검토 시작",
+@@ -434,9 +434,9 @@
+   "mediup.review.base_approval": "승인본 {n}",
+   "mediup.review.lead": "의료진 검토 초안입니다. 수정 내용은 AI 결과(수정 전)와 구분해 저장합니다.",
+   "mediup.review.stale": "이 초안을 연 뒤 새 AI 결과 {n}이 생겼습니다. 새 결과로 검토하려면 이 초안을 버리고 새로 엽니다.",
+-  "mediup.review.conflict_title": "다른 곳에서 먼저 저장했습니다",
+-  "mediup.review.conflict": "{by} · {at} 저장본이 있습니다. 다시 불러온 뒤 수정해 주세요. 아직 저장하지 않은 이 화면의 수정은 사라집니다.",
+-  "mediup.review.reload": "다시 불러오기",
++  "mediup.review.conflict_title": "다른 창에서 먼저 저장했습니다",
++  "mediup.review.conflict": "{by} 님이 {at}에 저장한 최신 내용과 다릅니다. 최신본을 불러오면 저장하지 않은 내 수정이 사라집니다.",
++  "mediup.review.reload": "최신본 불러오기",
+   "mediup.review.save_failed_text": "저장하지 못했습니다. 입력한 내용은 그대로 있으니 [다시 저장]을 눌러 주세요.",
+   "mediup.review.save_again": "다시 저장",
+   "mediup.review.lines": "{n}줄",
+@@ -489,8 +489,8 @@
+   "mediup.blocker.docset": "기준 문서가 바뀌었습니다. 새 결과와 현재 초안을 비교해 주세요.",
+   "mediup.blocker.docset_go": "새 결과 확인",
+   "mediup.blocker.identity": "환자 확인 다시 필요: 확인하지 않은 파일이 추가되었습니다",
+-  "mediup.blocker.unverified": "출처 대조가 필요한 항목 {n}건이 남아 있습니다",
+-  "mediup.blocker.not_found_go": "차단 항목 확인",
++  "mediup.blocker.unverified": "출처를 확인하지 못한 줄 {n}건이 남아 있습니다. 출처를 연결하거나 줄을 고쳐 주세요.",
++  "mediup.blocker.not_found_go": "해당 줄로 이동",
+   "mediup.blocker.other": "승인을 막는 사유가 있습니다",
+   "mediup.approval.view": "승인본 보기",
+   "mediup.approval.nav_sub": "승인본 {n} · {at} 승인",
+@@ -518,13 +518,13 @@
+   "mediup.copy.check_patient": "붙여넣기 전에 EMR에 열린 환자의 이름과 생년월일이 {name}({birth})와 같은지 확인해 주세요.",
+   "mediup.copy.scope": "대상 범위",
+   "mediup.copy.all": "전체 {n}절",
+-  "mediup.copy.scope_note": "절 단위로 선택해 복사할 수 있습니다. 머리말 3줄은 항상 들어갑니다.",
++  "mediup.copy.scope_note": "절 단위로 선택해 복사할 수 있습니다. 머리말 3줄은 항상 포함됩니다.",
+   "mediup.copy.content": "복사될 내용",
+   "mediup.copy.no_auto": "승인해도 EMR에 자동으로 들어가지 않습니다. 복사해서 직접 붙여 넣어 주세요.",
+   "mediup.copy.back": "승인본으로",
+   "mediup.copy.done": "복사했습니다. EMR에 붙여넣은 뒤 내용을 확인해 주세요.",
+-  "mediup.copy.failed_title": "자동 복사를 하지 못했습니다",
+-  "mediup.copy.failed": "아래 글을 직접 선택해 복사해 주세요. 글은 이미 모두 선택되어 있습니다.",
++  "mediup.copy.failed_title": "복사하지 못했습니다",
++  "mediup.copy.failed": "아래 상자의 내용을 선택해 직접 복사해 주세요. 상자를 누르면 전체가 선택됩니다. Ctrl+C로 복사한 뒤 EMR에 붙여넣어 주세요.",
+   "mediup.copy.format": "줄 종류별 복사 형식",
+   "mediup.copy.format_lead": "복사할 때 줄마다 이 형식을 따릅니다.",
+   "mediup.copy.fmt_header": "머리말",
+@@ -545,7 +545,7 @@
+   "mediup.upload.excluded_note": "접수할 수 없는 파일 {n}개는 빼고 접수합니다.",
+   "mediup.review.nav_start_sub": "승인 후 EMR 복사",
+   "mediup.approval.reentry": "승인본 {n}입니다. 내용을 바꿀 수 없습니다.",
+-  "mediup.copy.empty": "복사할 내용이 없습니다. 복사할 절을 선택해 주세요.",
++  "mediup.copy.empty": "복사할 내용이 없습니다. 대상 범위를 다시 선택해 주세요.",
+   "mediup.tab_title": "MediUp | 문서 접수 {no}",
+   "mediup.error.network": "서버에 연결하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.",
+   "mediup.error.forbidden": "이 화면을 열 권한이 없습니다.",
+@@ -554,23 +554,23 @@
+   "mediup.error.busy": "요청이 많아 잠시 기다리고 있습니다. 잠시 후 다시 시도해 주세요.",
+   "mediup.error.server": "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+   "mediup.error.tell_ref": "계속되면 문의번호를 병원 전산 담당자에게 알려 주세요.",
+-  "mediup.error.not_found_title": "화면을 찾을 수 없습니다",
+-  "mediup.error.not_found_lead": "주소가 바뀌었거나 열 수 없는 환자 문서입니다. 담당 환자 문서에서 다시 열어 주세요.",
++  "mediup.error.not_found_title": "문서를 열 수 없습니다",
++  "mediup.error.not_found_lead": "담당 환자 문서에서 다시 확인해 주세요.",
+   "mediup.review.approval_checking": "승인 결과를 확인하고 있습니다.",
+-  "mediup.review.leave_title": "저장하지 않은 수정이 있습니다",
+-  "mediup.review.leave_body": "지금 나가면 마지막 저장({at}) 뒤의 수정이 사라집니다.",
++  "mediup.review.leave_title": "저장하지 않은 수정 내용이 있습니다",
++  "mediup.review.leave_body": "저장하지 않고 이동하면 수정 내용이 사라집니다. 마지막 저장: {at}",
+   "mediup.review.leave_ok": "저장하지 않고 이동",
+   "mediup.review.leave_stay": "계속 편집",
+   "mediup.tabs.other_case": "다른 탭에 다른 환자 문서가 열려 있습니다",
+   "mediup.upload.offline": "연결이 끊겼습니다. 다시 연결되면 전송 상태를 확인합니다.",
+   "mediup.adm.nav": "운영콘솔",
+-  "mediup.adm.no_patient": "환자 기록 내용은 이 화면에 나오지 않습니다",
++  "mediup.adm.no_patient": "원본 파일, 요약, 대화 내용은 표시하지 않습니다.",
+   "mediup.adm.jobs.title": "문서 처리 작업",
+-  "mediup.adm.jobs.lead": "접수된 작업의 단계와 실패 상태를 환자 본문 없이 확인합니다.",
+-  "mediup.adm.jobs.search": "작업 번호, 접수번호, 문의번호",
++  "mediup.adm.jobs.lead": "들어온 처리 작업이 어느 단계에 있는지, 실패했는지 확인합니다.",
++  "mediup.adm.jobs.search": "작업 번호, 문서 접수번호, 문의번호",
+   "mediup.adm.jobs.filter_status": "처리 상태",
+-  "mediup.adm.jobs.status_all": "전체 상태",
+-  "mediup.adm.jobs.filter_period": "접수 기간",
++  "mediup.adm.jobs.status_all": "처리 상태: 전체",
++  "mediup.adm.jobs.filter_period": "문서 접수 기간",
+   "mediup.adm.jobs.period_today": "오늘",
+   "mediup.adm.jobs.period_7": "7일",
+   "mediup.adm.jobs.period_custom": "직접 입력",
+@@ -603,8 +603,8 @@
+   "mediup.adm.status.RETRYING": "재시도 중",
+   "mediup.adm.status.UNKNOWN": "확인 불가",
+   "mediup.adm.job.title": "처리 실패 상세",
+-  "mediup.adm.job.lead": "오류 원인과 의료진에게 제공되는 결과의 영향 범위를 확인합니다.",
+-  "mediup.adm.job.banner_partial": "일부 문서만 실패했습니다. 의료진은 기존 결과를 계속 볼 수 있습니다.",
++  "mediup.adm.job.lead": "실패한 원인과, 의료진이 보는 결과에 어떤 영향이 있는지 확인합니다.",
++  "mediup.adm.job.banner_partial": "일부 문서만 실패했습니다. 이전에 만든 결과는 그대로 볼 수 있습니다.",
+   "mediup.adm.job.card_job": "작업",
+   "mediup.adm.job.card_result": "결과",
+   "mediup.adm.job.card_cause": "원인",
+@@ -634,7 +634,7 @@
+   "mediup.adm.job.scope_value": "엔진 지원 확인 후 결정",
+   "mediup.adm.job.back": "작업 목록",
+   "mediup.adm.health.title": "서비스 및 연계 상태",
+-  "mediup.adm.health.lead": "구성 요소의 연결 상태와 마지막 확인 시각을 확인합니다.",
++  "mediup.adm.health.lead": "기능별 연결 상태와 마지막으로 확인한 시각을 봅니다.",
+   "mediup.adm.health.banner": "'확인 불가'는 정상이 아닙니다. 마지막 확인 시각을 함께 봐 주세요.",
+   "mediup.adm.health.card_ai": "요약, 질문",
+   "mediup.adm.health.card_storage": "저장소",
+@@ -697,8 +697,8 @@
+   "mediup.docs.other_state": "완료 | 요약 제외(요약 대상 아님)",
+   "mediup.fields.all": "전체 추출 결과",
+   "mediup.fields.all_close": "추출값 표로 보기",
+-  "mediup.fields.low": "원문 확인",
+-  "mediup.fields.low_note": "'원문 확인'이 붙은 값은 AI가 읽은 값이 원문과 다를 수 있습니다. 원문과 비교해 주세요.",
++  "mediup.fields.low": "원문 확인 필요",
++  "mediup.fields.low_note": "'원문 확인 필요'가 붙은 값은 AI가 읽은 값이 원문과 다를 수 있습니다. 원문과 비교해 주세요.",
+   "mediup.fields.coverage": "처리 완료는 모든 내용을 정확히 인식했다는 뜻이 아닙니다. 흐리거나 기울어진 쪽은 요약에서 빠질 수 있습니다.",
+   "mediup.fields.lab_only": "검사결과지로 분류된 문서의 값만 보여 줍니다.",
+   "mediup.fields.lab_check": "단위나 날짜를 읽지 못한 값은 원문에서 확인해 주세요.",
+diff --git a/app/static/css/mediup.css b/app/static/css/mediup.css
+index 02f071b15..2aecbc2dd 100644
+--- a/app/static/css/mediup.css
++++ b/app/static/css/mediup.css
+@@ -10,6 +10,9 @@
+     color: var(--color-text-primary);
+     font-family: var(--font-family-base);
+     font-size: var(--font-size-md);
++    /* 문장은 어절 단위로 줄을 바꾼다. 한 어절이 칸보다 길 때만 그 안에서 끊는다 */
++    word-break: keep-all;
++    overflow-wrap: break-word;
+ }
+ 
+ .mu button, .mu input, .mu select { font-family: inherit; font-size: inherit; }
+@@ -100,8 +103,10 @@
+     align-items: center;
+     justify-content: center;
+     gap: var(--spacing-xs);
++    /* 폭은 글자 길이 + 좌우 여백이다. 디자인 Button 의 Hug 와 같다 — 좁은 칸에서도 줄어들거나 접히지 않는다 */
++    flex: none;
+     min-height: var(--size-control-md);
+-    padding: 0 var(--spacing-md);
++    padding: 0 var(--spacing-control-md);
+     border: var(--border-width) solid var(--color-border-input);
+     border-radius: var(--radius-xs);
+     background: var(--color-bg-primary);
+@@ -111,7 +116,7 @@
+     white-space: nowrap;
+ }
+ .mu-btn:hover { background: var(--color-bg-muted); }
+-.mu-btn--sm { min-height: var(--size-control-sm); font-size: var(--font-size-xs); }
++.mu-btn--sm { min-height: var(--size-control-sm); padding: 0 var(--spacing-md); font-size: var(--font-size-xs); }
+ .mu-btn--primary { background: var(--brand-primary); border-color: var(--brand-primary); color: var(--color-text-inverse); }
+ .mu-btn--primary:hover { background: var(--brand-primary-dark); }
+ .mu-btn--danger { background: var(--color-action-destructive); border-color: var(--color-action-destructive); color: var(--color-text-inverse); }
+@@ -124,7 +129,8 @@
+     color: var(--color-text-disabled);
+     cursor: not-allowed;
+ }
+-.mu-actions { display: flex; align-items: center; gap: var(--spacing-xs); margin-top: auto; padding-top: var(--spacing-2xl); }
++/* 단추 이름이 길어 한 줄에 다 들어가지 않으면 단추를 줄이지 않고 다음 줄로 넘긴다 */
++.mu-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-xs); margin-top: auto; padding-top: var(--spacing-2xl); }
+ 
+ /* --- 배지 · 칩 --------------------------------------------------------- */
+ .mu-badge {
+@@ -153,6 +159,8 @@
+     background: var(--color-bg-primary);
+     color: var(--color-text-primary);
+     cursor: pointer;
++    flex: none;
++    white-space: nowrap;
+ }
+ .mu-chip__n { color: var(--color-text-neutral); margin-left: var(--spacing-2xs); }
+ .mu-chip[aria-pressed="true"] { background: var(--color-bg-inverse); border-color: var(--color-bg-inverse); color: var(--color-text-inverse); }
+@@ -205,11 +213,13 @@
+     text-align: left;
+     border-bottom: var(--border-width) solid var(--color-border-strong);
+ }
+-.mu-table td { padding: var(--spacing-md); border-bottom: var(--border-width) solid var(--color-border-divider); vertical-align: middle; }
++/* 파일 이름처럼 띄어쓰기 없는 긴 값은 칸 안에서 끊어 표가 화면 밖으로 밀리지 않게 한다 */
++.mu-table td { padding: var(--spacing-md); border-bottom: var(--border-width) solid var(--color-border-divider); vertical-align: middle; overflow-wrap: anywhere; }
++.mu-table thead th { white-space: nowrap; }
+ .mu-table tr:last-child td { border-bottom: 0; }
+ .mu-table .mu-table__end { text-align: right; }
+ .mu-table__sub { display: block; color: var(--color-text-neutral-strong); font-size: var(--font-size-xs); }
+-.mu-row-actions { display: inline-flex; gap: var(--spacing-xs); justify-content: flex-end; }
++.mu-row-actions { display: inline-flex; flex-wrap: wrap; gap: var(--spacing-xs); justify-content: flex-end; }
+ .mu-empty { padding: var(--spacing-6xl); text-align: center; color: var(--color-text-neutral-strong); }
+ 
+ /* --- 목록 도구 · 입력 --------------------------------------------------- */
+@@ -382,7 +392,7 @@
+ .mu-pane__foot { display: flex; align-items: center; gap: var(--spacing-xs); margin: 0; padding: var(--spacing-md) var(--spacing-lg); border-top: var(--border-width) solid var(--color-border-strong); }
+ .mu-input--block { width: 100%; box-sizing: border-box; }
+ .mu-seg { display: inline-flex; padding: 2px; border-radius: var(--radius-xs); background: var(--color-bg-sunken); }
+-.mu-seg__item { border: 0; padding: var(--spacing-2xs) var(--spacing-md); border-radius: var(--radius-2xs); background: none; cursor: pointer; color: var(--color-text-neutral-strong); }
++.mu-seg__item { border: 0; padding: var(--spacing-2xs) var(--spacing-md); border-radius: var(--radius-2xs); background: none; cursor: pointer; color: var(--color-text-neutral-strong); white-space: nowrap; }
+ .mu-seg__item[aria-pressed="true"] { background: var(--color-bg-primary); color: var(--color-text-primary); font-weight: 600; }
+ 
+ .mu-doclist { flex: 1; overflow: auto; border-top: var(--border-width) solid var(--color-border-strong); }
+@@ -467,8 +477,8 @@
+ }
+ 
+ /* --- 검토 · 승인 · 복사 06.03 ~ 08.04 ---------------------------------- */
+-.mu-stepper { display: flex; align-items: center; gap: var(--spacing-md); margin: 0; padding: 0; list-style: none; color: var(--color-text-neutral); font-size: var(--font-size-sm); }
+-.mu-stepper__step { display: flex; align-items: center; gap: var(--spacing-xs); }
++.mu-stepper { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-md); margin: 0; padding: 0; list-style: none; color: var(--color-text-neutral); font-size: var(--font-size-sm); }
++.mu-stepper__step { display: flex; align-items: center; gap: var(--spacing-xs); white-space: nowrap; }
+ .mu-stepper__step + .mu-stepper__step::before { content: ""; width: var(--spacing-2xl); border-top: var(--border-width) solid var(--color-border-strong); }
+ .mu-stepper__no { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: var(--radius-full); background: var(--color-bg-pressed); color: var(--color-text-inverse); font-size: var(--font-size-2xs); }
+ .mu-stepper__step[aria-current="step"] { color: var(--color-text-primary); font-weight: 600; }
+@@ -495,7 +505,7 @@
+ .mu-actions--sticky { padding-top: var(--spacing-md); border-top: var(--border-width) solid var(--color-border-divider); }
+ .mu-badges { display: inline-flex; flex-wrap: wrap; gap: var(--spacing-2xs); }
+ .mu-blockers { display: flex; flex-direction: column; gap: var(--spacing-xs); margin: var(--spacing-xs) 0 0; padding: 0; list-style: none; }
+-.mu-blocker { display: flex; align-items: center; gap: var(--spacing-md); }
++.mu-blocker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-md); }
+ .mu-details summary { cursor: pointer; font-weight: 600; }
+ .mu-copy__text { margin: 0; max-height: 360px; overflow: auto; padding: var(--spacing-lg); border: var(--border-width) solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-bg-muted); font-family: inherit; font-size: var(--font-size-sm); line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+ .mu-copy__manual { width: 100%; font: inherit; font-size: var(--font-size-sm); }
+diff --git a/app/static/css/tokens.css b/app/static/css/tokens.css
+index eeefced83..dc380fd9e 100644
+--- a/app/static/css/tokens.css
++++ b/app/static/css/tokens.css
+@@ -92,6 +92,8 @@
+     --spacing-2xl: 24px;
+     --spacing-4xl: 32px;
+     --spacing-6xl: 40px;
++    /* MediUp 디자인 spacing/control-md — 36px 단추의 좌우 여백 */
++    --spacing-control-md: 14px;
+     --size-control-lg: 40px;
+ 
+     /* --- 크기 · 반경 ------------------------------------------------- */
+diff --git a/app/static/js/mediup/approval.js b/app/static/js/mediup/approval.js
+index 4a1b9aa4f..ee12ca33d 100644
+--- a/app/static/js/mediup/approval.js
++++ b/app/static/js/mediup/approval.js
+@@ -332,6 +332,8 @@ export async function renderCopy() {
+         area.value = copyText;
+         screenEvents.enter('08.04a');
+         area.addEventListener('copy', () => screenEvents.action('COPY_MANUAL_SELECT', { ref: String(approval.seq) }));
++        // 08.04a — 상자를 누르면 전체가 선택된다
++        area.addEventListener('click', () => area.select());
+         fill(
+             result,
+             h('div.mu-notice.mu-notice--error', { role: 'alert' }, h('div', {}, h('p.mu-notice__title', {}, t('mediup.copy.failed_title')), h('p', {}, t('mediup.copy.failed')))),
+diff --git a/app/static/js/mediup/upload.js b/app/static/js/mediup/upload.js
+index 2fb99efd6..119e6dbb8 100644
+--- a/app/static/js/mediup/upload.js
++++ b/app/static/js/mediup/upload.js
+@@ -37,6 +37,8 @@ export async function renderUpload() {
+         return;
+     }
+ 
++    // 03.02 안내의 허용 형식 — 받는 MIME 의 뒷부분을 대문자로 (application/pdf → PDF)
++    const formats = accepted.map((type) => type.split('/').pop().toUpperCase()).join(', ');
+     const files = [];
+     const input = h('input', { type: 'file', multiple: true, accept: accepted.join(','), hidden: true, id: 'mu-file-input' });
+     const table = h('div');
+@@ -46,7 +48,7 @@ export async function renderUpload() {
+         'div.mu-drop',
+         {},
+         h('p.mu-drop__title', {}, t('mediup.upload.drop_title')),
+-        h('p.mu-note', {}, t('mediup.upload.drop_help', { mb: Math.round(limits.documentBytes / MB), docs: limits.caseDocuments, pages: limits.casePages })),
++        h('p.mu-note', {}, t('mediup.upload.drop_help', { formats, mb: Math.round(limits.documentBytes / MB), docs: limits.caseDocuments })),
+         h('button.mu-btn', { type: 'button', on: { click: () => input.click() } }, t('mediup.upload.choose')),
+         input,
+     );
+@@ -63,7 +65,7 @@ export async function renderUpload() {
+     );
+ 
+     function verdict(file) {
+-        if (!accepted.includes(file.type)) return t('mediup.upload.bad_type');
++        if (!accepted.includes(file.type)) return t('mediup.upload.bad_type', { formats });
+         if (file.size > limits.documentBytes) return t('mediup.upload.too_large', { mb: Math.round(limits.documentBytes / MB) });
+         if (files.filter((f) => f.file.name === file.name && f.file.size === file.size).length > 1) return t('mediup.upload.duplicate');
+         return null;
+@@ -261,7 +263,7 @@ export async function renderUpload() {
+             });
+             fill(
+                 message,
+-                h('div.mu-notice.mu-notice--error', { role: 'alert', id: 'mu-upload-failed' }, h('p', {}, t('mediup.upload.some_failed', { n: failed.length })), retry),
++                h('div.mu-notice.mu-notice--error', { role: 'alert', id: 'mu-upload-failed' }, h('p', {}, t('mediup.upload.some_failed')), retry),
+             );
+         };
+         await sendAll(sending);
+diff --git a/tests/e2e/test_mediup_admin.py b/tests/e2e/test_mediup_admin.py
+index b33226ad7..5e58d8813 100644
+--- a/tests/e2e/test_mediup_admin.py
++++ b/tests/e2e/test_mediup_admin.py
+@@ -74,7 +74,7 @@ def test_jobs_screen_lists_the_case_without_patient_values(
+     page.goto(f"{BASE_URL}/mediup/admin/jobs")
+     expect(page.locator("h1.mu-title")).to_have_text("문서 처리 작업")
+     expect(page.locator(".mu-notice--info")).to_contain_text(
+-        "환자 기록 내용은 이 화면에 나오지 않습니다"
++        "원본 파일, 요약, 대화 내용은 표시하지 않습니다."
+     )
+     row = page.locator(f'tr[data-job="{case_id}"]')
+     expect(row).to_be_visible()
+diff --git a/tests/e2e/test_mediup_intake.py b/tests/e2e/test_mediup_intake.py
+index 1842bc489..4ce59d4ba 100644
+--- a/tests/e2e/test_mediup_intake.py
++++ b/tests/e2e/test_mediup_intake.py
+@@ -104,7 +104,7 @@ def flaky(route: Route) -> None:
+     page.locator("#mu-start").click()
+     retry = page.locator("#mu-retry-failed")
+     expect(retry).to_have_text("실패 파일 재전송")
+-    expect(page.locator("#mu-upload-failed")).to_contain_text("1개")
++    expect(page.locator("#mu-upload-failed")).to_contain_text("[실패 파일 재전송]")
+     retry.click()
+     page.wait_for_url("**/mediup/cases/*/progress", timeout=60_000)
+     assert sent == [sent[0], failed_once[0], failed_once[0]]
+@@ -114,8 +114,9 @@ def test_c18_copy_on_upload_and_progress(page: Page, console_errors: list[str])
+     """올리기 안내는 쉼표로 나열하고, 처리 화면은 접수를 「문서 접수 NNN」으로 부른다"""
+     _prime(page)
+     page.goto(f"{BASE_URL}/mediup/cases/new")
+-    expect(page.locator(".mu-drop")).to_contain_text("건, ")
+-    expect(page.locator(".mu-drop")).not_to_contain_text("건 · ")
++    help_line = re.compile(r"허용 형식 .+, 파일당 \d+MB, 최대 \d+개")
++    expect(page.locator(".mu-drop")).to_contain_text(help_line)
++    expect(page.locator(".mu-drop")).not_to_contain_text(" · ")
+     _upload(page, sorted((BUNDLES / "a_middle_diagnosis").glob("*.pdf")))
+     expect(page.locator("#mu-crumbs")).to_contain_text(re.compile(r"문서 접수 \d{3}"))
+     assert console_errors == []
+@@ -157,7 +158,7 @@ def test_other_patient_bundle_is_blocked(page: Page) -> None:
+     reason.wait_for(timeout=READ_TIMEOUT_MS)
+     reason.click()
+     page.wait_for_url("**/identity")
+-    expect(page.locator("h1.mu-title")).to_have_text("식별 불가 · 환자 혼입 차단")
++    expect(page.locator("h1.mu-title")).to_have_text("환자 정보가 달라 열 수 없습니다")
+     expect(page.locator("#mu-confirm")).to_have_count(0)
+     _shot(page, "0304-blocked")
+     page.locator("#mu-reupload").click()
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal), docs/design/ui-design-tokens.md (internal)

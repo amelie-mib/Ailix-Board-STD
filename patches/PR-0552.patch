@@ -1,0 +1,1844 @@
+From f1e972198b1059333ff5825fa0157ef87015c038 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 22:44:19 +0900
+Subject: [PATCH 1/3] =?UTF-8?q?fix(clinician):=20=EB=B3=B5=EC=82=AC=20?=
+ =?UTF-8?q?=EA=B8=80=EC=9D=84=2006.07=20=EC=99=80=EC=9D=B4=EC=96=B4=20?=
+ =?UTF-8?q?=ED=98=95=EC=8B=9D=EC=9C=BC=EB=A1=9C=20=EB=B0=94=EA=BE=B8?=
+ =?UTF-8?q?=EA=B3=A0=20=EB=AC=B8=EC=84=9C=EC=A0=91=EC=88=98=20=EA=B3=84?=
+ =?UTF-8?q?=EC=A0=95=EC=97=90=EB=8A=94=20=EC=A0=91=EC=88=98=20=EA=B1=B4?=
+ =?UTF-8?q?=EC=9D=84=20404=20=EB=A1=9C=20=EB=8B=B5=ED=95=9C=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- 복사 · 인쇄 · 파일 글(copy@6): 머리말 세 줄, '1. 절 이름', 항목 줄이 와이어를 따르고 출처를 화면과 같은 문서 이름으로 쓴다.
+- 02.05: 문서접수 계정이 접수 건 주소를 열면 없는 건과 같은 404 이고 접근 시도를 감사에 남긴다.
+- 08.01 ~ 08.03: 미리보기 칸 위쪽 조작을 뺐다. 08.02 안내가 승인본 화면을 가리킨다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/i18n/en.json b/app/i18n/en.json
+index 8a909c40e..22814d454 100644
+--- a/app/i18n/en.json
++++ b/app/i18n/en.json
+@@ -22,7 +22,6 @@
+   "mediup.api.invalid_schedule_proof": "Could not verify the deletion schedule. Please try again.",
+   "mediup.api.schedule_finished": "Patient verification on the new case has finished. Check the original case status in the list.",
+   "mediup.api.source_not_located": "The original page is unavailable. Check the document and page.",
+-  "mediup.copy_text.excluded.other_type": "Excluded from summary",
+   "common.cancel": "Cancel",
+   "common.save": "Save",
+   "viewer.title": "Medical record summary",
+@@ -297,19 +296,16 @@
+   "intake.page_limit.fix": "Split the document, submit it through direct intake (03.02), then delete the files from the needs-review folder.",
+   "mediup.copy_text.header_tag": "[MediUp outside record summary]",
+   "mediup.copy_text.unverified_mark": "[Source unverified]",
+-  "mediup.copy_text.source_line": "Sources: [document p.page] at the end of each line",
+-  "mediup.copy_text.excluded.read_failed": "processing failed",
+-  "mediup.copy_text.excluded.patient_mismatch": "other patient",
+-  "mediup.copy_text.excluded.unverifiable": "patient unverifiable",
+-  "mediup.copy_text.excluded.clinician": "excluded by clinician",
+-  "mediup.copy_text.approved": "Approved by {attester} {at}",
+-  "mediup.copy_text.not_approved": "Not yet approved by {attester}",
++  "mediup.copy_text.source_line": "Sources: [document p.page]",
++  "mediup.copy_text.attester": "Approver {attester}",
++  "mediup.copy_text.approved": "Approved {at}",
++  "mediup.copy_text.not_approved": "Not yet approved",
+   "mediup.copy_text.approval_no": "Approved copy {seq}",
+   "mediup.copy_text.approval": "Approved copy",
+-  "mediup.copy_text.composed": "AI summary {at}",
++  "mediup.copy_text.composed": "AI summary created {at}",
+   "mediup.copy_text.basis": "{n} source documents",
+-  "mediup.copy_text.basis_excluded": " ({n} excluded: {detail})",
+-  "mediup.copy_text.patient": "Patient: {name}",
++  "mediup.copy_text.basis_excluded": " ({n} excluded)",
++  "mediup.copy_text.patient": "Patient {name}",
+   "mediup.copy_text.mrn": "Reg. no. {mrn} ({issuer})",
+   "mediup.compose.medication_note": "Current use is not confirmed by the records.",
+   "mediup.compose.plan_note": "Whether the plan was carried out is not confirmed by this record.",
+@@ -3474,15 +3470,15 @@
+   "clinician.approval.format.col_kind": "Line type",
+   "clinician.approval.format.col_line": "Copied as",
+   "clinician.approval.format.narrative": "Narrative",
+-  "clinician.approval.format.narrative_line": "- 〈written date〉 · 〈issuer〉 · 〈sentence〉 [document type p.page]",
++  "clinician.approval.format.narrative_line": "〈written date〉 · 〈issuer〉 · 〈sentence〉 [document p.page]",
+   "clinician.approval.format.results": "Test",
+-  "clinician.approval.format.results_line": "- 〈test date〉 · 〈item value unit〉 [document type p.page]",
++  "clinician.approval.format.results_line": "〈item value unit〉(〈test date〉) [document p.page]",
+   "clinician.approval.format.medications": "Medication",
+-  "clinician.approval.format.medications_line": "- 〈drug dose usage period〉 [document type p.page]",
++  "clinician.approval.format.medications_line": "〈drug dose usage period〉 [document p.page]",
+   "clinician.approval.format.multi": "Several sources",
+-  "clinician.approval.format.multi_line": "- 〈content〉 [document type p.page, document type p.page]",
++  "clinician.approval.format.multi_line": "〈content〉 [document p.page, document p.page]",
+   "clinician.approval.format.unverified": "Source check needed",
+-  "clinician.approval.format.unverified_line": "- 〈content〉 [Source unverified] [document type p.page]",
++  "clinician.approval.format.unverified_line": "〈content〉 [Source unverified] [document p.page]",
+   "clinician.approval.format.absent": "Not found in records",
+   "clinician.approval.format.absent_line": "Not copied.",
+   "clinician.approval.format.note": "The three header lines always come first. Written date and issuer appear only when present.",
+@@ -4001,7 +3997,7 @@
+   "clinician.export.pane_foot": "The file includes the approved version header and source notes.",
+   "clinician.export.pane_foot_file": "MediUp does not check whether content was moved to the EMR.",
+   "clinician.export.making_title": "Creating the file",
+-  "clinician.export.making": "{n} seconds elapsed. The file keeps being created if you leave, and you can see its status on the approval complete screen.",
++  "clinician.export.making": "{n} seconds elapsed. The file keeps being created if you leave, and you can see its status on the approved copy screen.",
+   "clinician.export.make_failed": "Could not create the file. Please try again. If it keeps failing, tell the hospital IT staff.",
+   "clinician.export.failed_title": "Could not create the file",
+   "clinician.export.failed_text": "Please try again. If it keeps failing, tell the hospital IT staff.",
+diff --git a/app/i18n/ko.json b/app/i18n/ko.json
+index 106597a05..2a90c3915 100644
+--- a/app/i18n/ko.json
++++ b/app/i18n/ko.json
+@@ -22,7 +22,6 @@
+   "mediup.api.invalid_schedule_proof": "삭제 예약 정보를 확인할 수 없습니다. 다시 시도해 주세요.",
+   "mediup.api.schedule_finished": "새 접수의 환자 확인 단계가 끝났습니다. 목록에서 기존 접수 상태를 확인해 주세요.",
+   "mediup.api.source_not_located": "원문 위치를 확인할 수 없습니다. 문서와 쪽을 확인해 주세요.",
+-  "mediup.copy_text.excluded.other_type": "요약 제외 문서",
+   "common.cancel": "취소",
+   "common.save": "저장",
+   "viewer.title": "의무기록 요약",
+@@ -199,19 +198,16 @@
+   "intake.page_limit.fix": "문서를 나눠 직접 접수(03.02)한 뒤 확인 필요 폴더의 파일을 지워 주세요.",
+   "mediup.copy_text.header_tag": "[MediUp 타병원 기록 요약]",
+   "mediup.copy_text.unverified_mark": "[출처 미확인]",
+-  "mediup.copy_text.source_line": "출처 표기: 문장 끝 [문서명 p.쪽]",
+-  "mediup.copy_text.excluded.read_failed": "처리 실패",
+-  "mediup.copy_text.excluded.patient_mismatch": "다른 환자",
+-  "mediup.copy_text.excluded.unverifiable": "환자 확인 불가",
+-  "mediup.copy_text.excluded.clinician": "의료진 제외",
+-  "mediup.copy_text.approved": "{attester} 승인 {at}",
+-  "mediup.copy_text.not_approved": "{attester} 승인 전",
++  "mediup.copy_text.source_line": "출처 표기: [문서명 p.쪽]",
++  "mediup.copy_text.attester": "승인자 {attester}",
++  "mediup.copy_text.approved": "승인 {at}",
++  "mediup.copy_text.not_approved": "승인 전",
+   "mediup.copy_text.approval_no": "승인본 {seq}",
+   "mediup.copy_text.approval": "승인본",
+-  "mediup.copy_text.composed": "AI 정리 {at}",
++  "mediup.copy_text.composed": "AI 요약 생성 {at}",
+   "mediup.copy_text.basis": "기준 문서 {n}건",
+-  "mediup.copy_text.basis_excluded": "(제외 {n}건: {detail})",
+-  "mediup.copy_text.patient": "환자: {name}",
++  "mediup.copy_text.basis_excluded": "(제외 {n})",
++  "mediup.copy_text.patient": "환자 {name}",
+   "mediup.copy_text.mrn": "등록번호 {mrn}({issuer})",
+   "mediup.compose.medication_note": "현재 복용 여부는 기록으로 확인되지 않습니다.",
+   "mediup.compose.plan_note": "현재 이행 여부는 이 기록으로 확인되지 않습니다.",
+@@ -3376,15 +3372,15 @@
+   "clinician.approval.format.col_kind": "줄 종류",
+   "clinician.approval.format.col_line": "복사되는 형식",
+   "clinician.approval.format.narrative": "서술형",
+-  "clinician.approval.format.narrative_line": "- 〈작성일〉 · 〈작성 기관〉 · 〈문장〉 [문서 유형 p.쪽]",
++  "clinician.approval.format.narrative_line": "〈작성일〉 · 〈작성 기관〉 · 〈문장〉 [문서명 p.쪽]",
+   "clinician.approval.format.results": "검사",
+-  "clinician.approval.format.results_line": "- 〈검사일〉 · 〈항목 값 단위〉 [문서 유형 p.쪽]",
++  "clinician.approval.format.results_line": "〈항목 값 단위〉(〈검사일〉) [문서명 p.쪽]",
+   "clinician.approval.format.medications": "투약",
+-  "clinician.approval.format.medications_line": "- 〈약품명 용량 용법 기간〉 [문서 유형 p.쪽]",
++  "clinician.approval.format.medications_line": "〈약품명 용량 용법 기간〉 [문서명 p.쪽]",
+   "clinician.approval.format.multi": "출처 여러 개",
+-  "clinician.approval.format.multi_line": "- 〈내용〉 [문서 유형 p.쪽, 문서 유형 p.쪽]",
++  "clinician.approval.format.multi_line": "〈내용〉 [문서명 p.쪽, 문서명 p.쪽]",
+   "clinician.approval.format.unverified": "출처 대조 필요",
+-  "clinician.approval.format.unverified_line": "- 〈내용〉 [출처 미확인] [문서 유형 p.쪽]",
++  "clinician.approval.format.unverified_line": "〈내용〉 [출처 미확인] [문서명 p.쪽]",
+   "clinician.approval.format.absent": "기재 찾지 못함",
+   "clinician.approval.format.absent_line": "복사하지 않습니다.",
+   "clinician.approval.format.note": "머리말 3줄은 늘 맨 위에 들어갑니다. 작성일 · 작성 기관은 값이 있을 때만 붙습니다.",
+@@ -3903,7 +3899,7 @@
+   "clinician.export.pane_foot": "파일에는 승인본 머리말과 출처 표기가 함께 들어갑니다.",
+   "clinician.export.pane_foot_file": "EMR에 옮겼는지는 MediUp이 확인하지 않습니다.",
+   "clinician.export.making_title": "파일을 만드는 중입니다",
+-  "clinician.export.making": "{n}초 지남. 다른 화면으로 가도 파일은 계속 만들어지며, 승인 완료 화면에서 상태를 볼 수 있습니다.",
++  "clinician.export.making": "{n}초 지남. 다른 화면으로 가도 파일은 계속 만들어지며, 승인본 화면에서 상태를 볼 수 있습니다.",
+   "clinician.export.make_failed": "파일을 만들지 못했습니다. 다시 시도해 주세요. 계속 실패하면 병원 전산 담당자에게 알려 주세요.",
+   "clinician.export.failed_title": "파일을 만들지 못했습니다",
+   "clinician.export.failed_text": "다시 시도해 주세요. 계속 실패하면 병원 전산 담당자에게 알려 주세요.",
+diff --git a/app/routers/clinician_cases.py b/app/routers/clinician_cases.py
+index aa52198e1..bc8fc7c8e 100644
+--- a/app/routers/clinician_cases.py
++++ b/app/routers/clinician_cases.py
+@@ -179,7 +179,9 @@ async def list_cases(
+ async def my_case(
+     db: AsyncSession, found: auth.Found, role: access.Role, ref: str
+ ) -> Case:
+-    """열람 범위 안의 접수 건. 범위 밖 · 없음 · 다른 기관은 같은 404(02.05)"""
++    """열람 범위 안의 접수 건. 범위 밖 · 없음 · 다른 기관은 같은 404(02.05).
++    문서접수 계정은 접수 건 내용을 열지 못하므로 역할을 밝히지 않고 같은 404 로
++    답하고 접근 시도를 감사에 남긴다(12-21 PO)"""
+     row = found.row
+     supervisors = (
+         await owner_scope.supervisors(
+@@ -192,7 +194,9 @@ async def my_case(
+     clinical_context.update(
+         db, subject_ref=me, supervisors=tuple(r for r, _ in supervisors)
+     )
+-    case = await listing.visible_case(db, me, ref)
++    case = (
++        None if role is access.Role.INTAKE else await listing.visible_case(db, me, ref)
++    )
+     if case is None:
+         auth.record(db, row, "CASE_ACCESS_DENIED", screen="03.01")
+         await db.commit()
+@@ -209,8 +213,6 @@ async def reason(
+ ) -> JSONResponse:
+     """⑰ 사유 대화상자(화면 G): 담당 변경 요청 반려 사유, 삭제 요청 취소 사유"""
+     found, role = await viewer(request, db)
+-    if role is access.Role.INTAKE:
+-        raise forbidden()
+     case = await my_case(db, found, role, ref)
+     body = await listing.reason(db, case, auth.reference(found.row), kind)
+     if body is None:
+@@ -229,8 +231,6 @@ async def cancel_planned_delete(
+     계정인지 서버가 본다"""
+     found, role = await viewer(request, db)
+     clinician_auth_same_instance(request, found)
+-    if role is access.Role.INTAKE:
+-        raise forbidden()
+     case = await my_case(db, found, role, ref)
+     await listing.cancel_planned_delete(db, case, found.row)
+     return reply({"cancelled": True})
+@@ -577,8 +577,6 @@ async def registration_case(
+     request: Request, db: AsyncSession, case_ref: str
+ ) -> tuple[auth.Found, Case]:
+     found, role = await viewer(request, db)
+-    if role is access.Role.INTAKE:
+-        raise forbidden()
+     case = await my_case(db, found, role, case_ref)
+     return found, case
+ 
+diff --git a/app/routers/clinician_summary.py b/app/routers/clinician_summary.py
+index a0119d5c4..79742e96d 100644
+--- a/app/routers/clinician_summary.py
++++ b/app/routers/clinician_summary.py
+@@ -27,7 +27,7 @@
+ from app.models.mediup import Case, CaseState, RevisionStatus
+ from app.routers.cases import RETRY_AFTER, _revision_view
+ from app.routers.clinician_cases import my_case, viewer
+-from app.routers.common import PRIVATE_NO_STORE, forbidden
++from app.routers.common import PRIVATE_NO_STORE
+ from app.routers.common import private_reply as reply
+ from app.routers.console_policy import reprocess_enabled
+ from app.routers.mediup_ui import require_mediup
+@@ -65,8 +65,6 @@ async def opened(
+ ) -> tuple[auth.Found, Case, status.Snapshot]:
+     """열람 범위 안의 봉인된 접수 건. 범위 밖 · 삭제 요청 · 없음은 같은 404(02.05)"""
+     found, role = await viewer(request, db)
+-    if role is access.Role.INTAKE:
+-        raise forbidden()
+     case = await my_case(db, found, role, case_ref)
+     if case.state != CaseState.SEALED or await listing.deletion_open(db, case):
+         raise access.case_unavailable()
+diff --git a/app/services/mediup/approvals.py b/app/services/mediup/approvals.py
+index aace79c37..adda66bb8 100644
+--- a/app/services/mediup/approvals.py
++++ b/app/services/mediup/approvals.py
+@@ -17,6 +17,7 @@
+ from sqlalchemy.ext.asyncio import AsyncSession
+ from ulid import ULID
+ 
++from app import i18n
+ from app.config import settings
+ from app.models.mediup import (
+     Approval,
+@@ -30,7 +31,14 @@
+ )
+ from app.services import audit_log, clock, events
+ from app.services.mediup import cases as case_lock
+-from app.services.mediup import compose, copy_render, forms, private_inputs, status
++from app.services.mediup import (
++    compose,
++    copy_render,
++    doc_types,
++    forms,
++    private_inputs,
++    status,
++)
+ from app.services.mediup import intake as case_intake
+ from app.services.mediup import scope as case_scope
+ from app.services.mediup.actor import Actor
+@@ -673,8 +681,26 @@ class Rendered:
+     composed_at: str
+ 
+ 
+-def _types(revision: SummaryRevision) -> dict[str, str | None]:
+-    return {m["documentId"]: m.get("documentType") for m in revision.manifest or []}
++def _names(snapshot: status.Snapshot, revision: SummaryRevision) -> dict[str, str]:
++    """출처의 문서 이름. 화면의 문서 목록(finished_documents)과 같은 순서"""
++    names = {
++        m["documentId"]: i18n.text(doc_types.label_key(m.get("documentType")))
++        for m in revision.manifest or []
++    }
++    names.update(
++        doc_types.document_names(
++            [
++                (
++                    m.slot.public_id,
++                    m.document_type,
++                    m.segments[0].record_date if m.segments else None,
++                )
++                for m in snapshot.members
++                if m.openable
++            ]
++        )
++    )
++    return names
+ 
+ 
+ def _kinds(revision: SummaryRevision) -> dict[str, str]:
+@@ -721,7 +747,7 @@ def render(
+         copy_render.SOURCE_LINE,
+     )
+     text, spans = copy_render.render(
+-        lines, sections, _types(revision), _kinds(revision)
++        lines, sections, _names(snapshot, revision), _kinds(revision)
+     )
+     digest = copy_render.snapshot_hash(
+         sections, composed_iso, line2, copy_render.SOURCE_LINE
+diff --git a/app/services/mediup/copy_render.py b/app/services/mediup/copy_render.py
+index 619471d43..30949d4ef 100644
+--- a/app/services/mediup/copy_render.py
++++ b/app/services/mediup/copy_render.py
+@@ -1,11 +1,14 @@
+-"""승인본 렌더러 `copy@5` (설계 ma-case-summary.md 「검토 · 승인」 머리말 · 복사)
++"""승인본 렌더러 `copy@6` (설계 ma-case-summary.md 「검토 · 승인」 머리말 · 복사)
+ 
+ 승인 때 한 번 그려 copy_text · copy_sections · 해시를 얼린다. 이 함수의 출력 모양을
+ 바꾸면 새 렌더러 이름을 만든다. 얼린 승인본은 다시 그리지 않는다.
+ 
+ 글자는 카탈로그 `mediup.copy_text.*` 에서 온다. 승인본은 한국어(`DEFAULT`)로 그리고,
+-한국어 값을 고치면 새 승인본의 글이 바뀐다 — `tests/test_mediup_copy_render.py`
+-가 copy@5 의 글을 고정한다. copy@5 는 등록번호를 '등록번호 {번호}({발급 병원})'로만
++한국어 값을 고치면 새 승인본의 글이 바뀐다 — `tests/mediup/test_copy_render.py`
++가 copy@6 의 글을 고정한다.
++copy@6 은 머리말 세 줄 · 절 제목('1. 절 이름') · 항목 줄을 06.07 와이어 형식으로 쓰고,
++출처를 화면과 같은 문서 이름과 번호로 쓴다('진료의뢰서 2 p.1', 12-21 PO).
++copy@5 는 등록번호를 '등록번호 {번호}({발급 병원})'로만
+ 싣고 발급 병원을 모르면 뺀다(06.07 ⑥, 12-16 11:50 PO).
+ copy@4 가 copy@3 과 다른 점은 출처의 문서 유형 이름을 화면과
+ 같은 이름(doc_types, 12-15 PO)으로 쓰는 것이다. copy@3 은 여러 출처를 쉼표로
+@@ -26,18 +29,10 @@
+ from app.services.mediup.compose import ERROR, NOT_FOUND
+ from app.services.mediup.review import is_absent, needs_source_check, visible_items
+ 
+-RENDERER = "copy@5"
++RENDERER = "copy@6"
+ TIMEZONE = "Asia/Seoul"
+ SEOUL = ZoneInfo(TIMEZONE)
+ 
+-EXCLUSION_REASONS = {
+-    "OTHER_DOCUMENT_TYPE": "mediup.copy_text.excluded.other_type",
+-    "READ_FAILED": "mediup.copy_text.excluded.read_failed",
+-    "PATIENT_MISMATCH": "mediup.copy_text.excluded.patient_mismatch",
+-    "UNVERIFIABLE": "mediup.copy_text.excluded.unverifiable",
+-}
+-CLINICIAN_EXCLUSION = "mediup.copy_text.excluded.clinician"
+-
+ 
+ def source_line(locale: str = DEFAULT) -> str:
+     return i18n.text("mediup.copy_text.source_line", locale)
+@@ -81,15 +76,11 @@ def first_line(
+     composed_at: datetime,
+     locale: str = DEFAULT,
+ ) -> str:
++    by = i18n.text("mediup.copy_text.attester", locale, attester=attester)
+     approved = (
+-        i18n.text(
+-            "mediup.copy_text.approved",
+-            locale,
+-            attester=attester,
+-            at=_local(approved_at),
+-        )
++        i18n.text("mediup.copy_text.approved", locale, at=_local(approved_at))
+         if approved_at
+-        else i18n.text("mediup.copy_text.not_approved", locale, attester=attester)
++        else i18n.text("mediup.copy_text.not_approved", locale)
+     )
+     number = (
+         i18n.text("mediup.copy_text.approval_no", locale, seq=seq)
+@@ -98,7 +89,7 @@ def first_line(
+     )
+     composed = i18n.text("mediup.copy_text.composed", locale, at=_local(composed_at))
+     tag = i18n.text("mediup.copy_text.header_tag", locale)
+-    return f"{tag} {number} | {approved} | {composed}"
++    return f"{tag} {number} | {by} | {approved} | {composed}"
+ 
+ 
+ def patient_line(
+@@ -111,23 +102,11 @@ def patient_line(
+ ) -> str:
+     """복사 머리말 둘째 줄. 등록번호는 '등록번호 {번호}({발급 병원})'로만 싣고
+     발급 병원을 모르면 싣지 않는다(06.07 ⑥, 12-16 11:50 PO)"""
+-    included = sum(1 for m in manifest if m["included"])
+-    reasons: dict[str, int] = {}
+-    for m in manifest:
+-        if not m["included"]:
+-            key = EXCLUSION_REASONS.get(m.get("reasonCode") or "", CLINICIAN_EXCLUSION)
+-            label = i18n.text(key, locale)
+-            reasons[label] = reasons.get(label, 0) + 1
+-    basis = i18n.text("mediup.copy_text.basis", locale, n=included)
+-    if reasons:
+-        excluded = sum(reasons.values())
+-        detail = ", ".join(
+-            label if len(reasons) == 1 else f"{label} {count}"
+-            for label, count in reasons.items()
+-        )
+-        basis += i18n.text(
+-            "mediup.copy_text.basis_excluded", locale, n=excluded, detail=detail
+-        )
++    # 화면의 '기준 문서 n건(제외 m)'과 같은 수: 전체 문서 수와 그중 제외 수
++    excluded = sum(1 for m in manifest if not m["included"])
++    basis = i18n.text("mediup.copy_text.basis", locale, n=len(manifest))
++    if excluded:
++        basis += i18n.text("mediup.copy_text.basis_excluded", locale, n=excluded)
+     cells = [i18n.text("mediup.copy_text.patient", locale, name=name or "").rstrip()]
+     cells.append(birth or "")
+     if mrn and issuer:
+@@ -137,22 +116,22 @@ def patient_line(
+ 
+ 
+ def citation_label(
+-    citation: dict[str, Any], types: dict[str, str | None], locale: str = DEFAULT
++    citation: dict[str, Any], names: dict[str, str], locale: str = DEFAULT
+ ) -> str:
+-    # 유형 이름은 화면과 같은 이름(doc_types 한 곳, 12-15 PO).
+-    # 목록 밖 값은 그 밖의 진료기록
+-    kind = types.get(citation.get("documentId") or "")
+-    label = i18n.text(doc_types.label_key(kind), locale)
++    # 화면 출처 링크와 같은 문서 이름(doc_types.document_names)
++    label = names.get(citation.get("documentId") or "") or i18n.text(
++        doc_types.label_key(None), locale
++    )
+     page = citation.get("page")
+     if citation.get("kind") == "document" or not isinstance(page, int) or page < 1:
+         return label
+     return f"{label} p.{page}"
+ 
+ 
+-def _sources(item: dict[str, Any], types: dict[str, str | None], locale: str) -> str:
++def _sources(item: dict[str, Any], names: dict[str, str], locale: str) -> str:
+     labels: list[str] = []
+     for citation in item.get("citations") or []:
+-        label = citation_label(citation, types, locale)
++        label = citation_label(citation, names, locale)
+         if label not in labels:
+             labels.append(label)
+     # copy@3 — 출처가 여럿이면 쉼표로 잇는다(기획 v2.0.0 08.04). copy@2 는 ' · ' 였다
+@@ -160,21 +139,22 @@ def _sources(item: dict[str, Any], types: dict[str, str | None], locale: str) ->
+ 
+ 
+ def _item_line(
+-    item: dict[str, Any], kind: str, types: dict[str, str | None], locale: str
++    item: dict[str, Any], kind: str, names: dict[str, str], locale: str
+ ) -> str:
+     lead = []
+-    if item.get("date") and (kind == "narrative" or item.get("category") == "results"):
+-        lead.append(str(item["date"]))
+-    if kind == "narrative" and item.get("issuer"):
+-        lead.append(str(item["issuer"]))
++    if kind == "narrative":
++        lead = [str(item[key]) for key in ("date", "issuer") if item.get(key)]
+     text = " · ".join([*lead, item["text"]])
++    if kind != "narrative" and item.get("category") == "results" and item.get("date"):
++        # 06.07 와이어: '크레아티닌 1.8 mg/dL(2026-08-14)'
++        text = f"{text}({item['date']})"
+     tail = []
+     if needs_source_check(item):
+         tail.append(i18n.text("mediup.copy_text.unverified_mark", locale))
+-    sources = _sources(item, types, locale)
++    sources = _sources(item, names, locale)
+     if sources:
+         tail.append(sources)
+-    return " ".join([f"- {text}", *tail])
++    return " ".join([text, *tail])
+ 
+ 
+ def _normalize(text: str) -> str:
+@@ -192,28 +172,30 @@ def _pick(texts: dict[str, Any], locale: str) -> str:
+ def render(
+     lines: tuple[str, str, str],
+     sections: list[dict[str, Any]],
+-    types: dict[str, str | None],
++    names: dict[str, str],
+     kinds: dict[str, str],
+     locale: str = DEFAULT,
+ ) -> tuple[str, list[dict[str, Any]]]:
+     """머리말 세 줄 + 빈 줄 + 절마다 제목 줄과 항목 줄. 절 사이는 빈 줄 하나
+ 
+     기재가 없는 절 · 조립 오류 절은 넣지 않는다(AC-C1-18 부정 진술 금지).
+-    `types` 는 documentId → 문서 유형, `kinds` 는 sectionId → list · narrative 다.
++    절 번호는 화면과 같은 순번이라 빠진 절이 있어도 당기지 않는다.
++    `names` 는 documentId → 화면의 문서 이름, `kinds` 는 sectionId → list · narrative.
+     """
+     head = "\n".join(unicodedata.normalize("NFC", line).rstrip() for line in lines)
+     text = head + "\n"
+     spans: list[dict[str, Any]] = []
+-    for section in sorted(sections, key=lambda s: s["order"]):
++    ordered = sorted(sections, key=lambda s: s["order"])
++    for number, section in enumerate(ordered, 1):
+         items = [i for i in visible_items(section) if not is_absent(i)]
+         if section.get("status") in (NOT_FOUND, ERROR) or not items:
+             continue
+-        block = [f"■ {_pick(section['title'], locale)}"]
++        block = [f"{number}. {_pick(section['title'], locale)}"]
+         note = section.get("note")
+         if isinstance(note, dict) and _pick(note, locale):
+             block.append(f"※ {_pick(note, locale)}")
+         kind = kinds.get(section["sectionId"], "list")
+-        block.extend(_item_line(item, kind, types, locale) for item in items)
++        block.extend(_item_line(item, kind, names, locale) for item in items)
+         chunk = _normalize("\n".join(block))
+         text += "\n"
+         start = len(text)
+diff --git a/app/services/mediup/doc_types.py b/app/services/mediup/doc_types.py
+index e3faa512d..37d4863a0 100644
+--- a/app/services/mediup/doc_types.py
++++ b/app/services/mediup/doc_types.py
+@@ -13,6 +13,10 @@
+ 
+ from __future__ import annotations
+ 
++from collections import Counter
++
++from app import i18n
++
+ OTHER = "other"  # 요약 제외 문서
+ CLINICAL_OTHER = "clinical_other"  # 그 밖의 진료기록
+ 
+@@ -42,3 +46,39 @@ def label_key(value: str | None) -> str:
+ def summarized(value: str | None) -> bool:
+     """요약 대상 유형인가(other 만 아님)"""
+     return canonical(value) != OTHER
++
++
++def document_names(
++    documents: list[tuple[str, str | None, str | None]], locale: str = i18n.DEFAULT
++) -> dict[str, str]:
++    """출처에 쓰는 문서 이름(04.01 조건별 문구 12-15). documentId → 이름
++
++    `documents` 는 문서 목록 순서의 (documentId, 유형, 작성일). 화면 case-frame.js 의
++    docLabels 와 같은 규칙이고 tests/clinician/test_doc_types.py 가 둘을 맞춘다.
++    같은 이름이 2건 이상이면 작성일 '{이름}({MM-DD})', 작성일이 없거나 겹치면
++    그 이름 안의 순서 '{이름} {n}'.
++    """
++    base = [
++        i18n.text(label_key(kind), locale)
++        if kind
++        else i18n.text("clinician.summary.doc_fallback", locale, n=index + 1)
++        for index, (_, kind, _) in enumerate(documents)
++    ]
++    days = [(written or "")[5:10] for _, _, written in documents]
++    same = Counter(base)
++    same_day = Counter(zip(base, days, strict=True))
++    seen: Counter[str] = Counter()
++    names: dict[str, str] = {}
++    for (document_id, _, _), name, day in zip(documents, base, days, strict=True):
++        seen[name] += 1
++        if same[name] == 1:
++            names[document_id] = name
++        elif day and same_day[(name, day)] == 1:
++            names[document_id] = i18n.text(
++                "clinician.source.name_dated", locale, name=name, date=day
++            )
++        else:
++            names[document_id] = i18n.text(
++                "clinician.source.name_numbered", locale, name=name, n=seen[name]
++            )
++    return names
+diff --git a/app/static/css/clinician.css b/app/static/css/clinician.css
+index fb15dc5f0..09faf556b 100644
+--- a/app/static/css/clinician.css
++++ b/app/static/css/clinician.css
+@@ -1247,8 +1247,6 @@ td.cl-cases__name { display: table-cell; }
+ .cl-out__sheet-wrap { flex: 1; min-height: 0; overflow: auto; padding: 24px; background: var(--bg-sunken); }
+ .cl-out__sheet-wrap > .notice { margin-bottom: 12px; }
+ /* 확대하면 줄바꿈은 그대로 두고 종이만 커진다 */
+-.cl-out__sheet-scale { width: calc(100% * var(--cl-zoom, 1)); margin: 0 auto; }
+-.cl-out__sheet-scale > .cl-out__sheet { zoom: var(--cl-zoom, 1); }
+ .cl-out__pane-info { display: flex; flex-wrap: wrap; align-items: center; margin: 0; font: 400 var(--font-size-md)/22px var(--cl-font); color: var(--text-neutral); }
+ .cl-out__sheet { display: flex; flex-direction: column; gap: 16px; padding: 40px 32px; background: var(--bg-primary); border-radius: var(--radius-sm); box-shadow: var(--cl-shadow-md); }
+ .cl-out__sheet-name { margin: 0; font: 500 var(--font-size-heading)/1.25 var(--cl-font); color: var(--text-primary); }
+diff --git a/app/static/js/clinician/output.js b/app/static/js/clinician/output.js
+index a495cb83a..e4911b56f 100644
+--- a/app/static/js/clinician/output.js
++++ b/app/static/js/clinician/output.js
+@@ -8,7 +8,7 @@ import { t, withLang } from '../i18n.js';
+ import { api } from './http.js';
+ import { confirmPatientFirst, handleAuthFailure } from './session.js';
+ import { stateView } from './states.js';
+-import { h, icon, iconButton, metaText, notice, selectBox, statusBadge, toolbarButton } from './ui.js';
++import { h, icon, metaText, notice, selectBox, statusBadge } from './ui.js';
+ import { API, casePath, crumbs, named, outlineEntries, patientBar, sidebar, stamp } from './case-frame.js';
+ 
+ export function pageRef() {
+@@ -184,35 +184,8 @@ export function sheet(text, seq) {
+         body);
+ }
+ 
+-const ZOOM = { min: 50, max: 200, step: 25 };
+-
+-/**
+- * 원문 도구 줄(04.08 과 같은 모양): 쪽 맞춤 · 축소 · 확대. 미리보기는 쪽으로 나뉘지 않은 글이라
+- * 쪽 이동은 두지 않는다(쪽은 PDF 를 만들 때 정해진다)
+- */
+-function previewTools(pane, stage) {
+-    const label = metaText({ size: 14, children: '' });
+-    const now = () => Number(pane.dataset.zoom) || 100;
+-    const zoom = (value) => {
+-        const next = Math.min(ZOOM.max, Math.max(ZOOM.min, value));
+-        pane.dataset.zoom = String(next);
+-        label.textContent = `${next}%`;
+-        stage.style.setProperty('--cl-zoom', String(next / 100));
+-        out.disabled = next <= ZOOM.min;
+-        plus.disabled = next >= ZOOM.max;
+-    };
+-    const out = iconButton({ label: t('clinician.source.zoom_out'), icon: 'minus', onClick: () => zoom(now() - ZOOM.step) });
+-    const plus = iconButton({ label: t('clinician.source.zoom_in'), icon: 'plus', onClick: () => zoom(now() + ZOOM.step) });
+-    const bar = h('div', { class: 'cl-source__toolbar', role: 'toolbar', 'aria-label': t('clinician.source.tools') },
+-        h('span', { class: 'cl-source__gap' }),
+-        toolbarButton({ label: t('clinician.source.fit'), onClick: () => zoom(100) }), out, label, plus);
+-    zoom(now());
+-    return bar;
+-}
+-
+ /** 오른쪽 칸. state = loading · ready · failed. info 는 머리 둘째 줄의 파일 정보('PDF 2쪽', 아는 때만) */
+ export function previewPane(pane, { titleKey, state, text, seq, footKey, retry, info }) {
+-    let tools = null;
+     let content;
+     if (state === 'loading') {
+         content = h('div', { class: 'cl-out__sheet-wrap', 'aria-busy': 'true' });
+@@ -222,15 +195,13 @@ export function previewPane(pane, { titleKey, state, text, seq, footKey, retry,
+             notice({ tone: 'error', urgent: true, heading: t('clinician.output.preview_failed'), children: t('clinician.output.preview_failed_text') }),
+             retry || null);
+     } else {
+-        content = h('div', { class: 'cl-out__sheet-wrap' }, h('div', { class: 'cl-out__sheet-scale' }, sheet(text, seq)));
+-        tools = previewTools(pane, content);
++        content = h('div', { class: 'cl-out__sheet-wrap', tabindex: '0', role: 'region', 'aria-labelledby': 'cl-out-preview' }, sheet(text, seq));
+     }
+     pane.replaceChildren(h('section', { class: 'cl-pane cl-pane--source', 'aria-labelledby': 'cl-out-preview' },
+         h('div', { class: 'cl-pane__head' },
+             h('div', { class: 'cl-pane__heading' },
+                 h('div', { class: 'cl-source__title' }, icon('file-text'), h('h2', { class: 'cl-pane__title', id: 'cl-out-preview' }, t(titleKey))),
+                 barLine([t('clinician.output.sheet_title', { n: seq }), info], 'cl-out__pane-info'))),
+-        tools,
+         content,
+         h('p', { class: 'cl-out__pane-foot' }, t(footKey))));
+ }
+diff --git a/tests/clinician/test_patient_check.py b/tests/clinician/test_patient_check.py
+index 1eeac89d8..7ce6c274d 100644
+--- a/tests/clinician/test_patient_check.py
++++ b/tests/clinician/test_patient_check.py
+@@ -152,7 +152,7 @@ async def test_registration_is_for_the_assigned_clinician(
+     staff = await signed_in(client, "int01")
+     assert (
+         await client.get(f"{CASES}/{case}/registration", headers=staff)
+-    ).status_code == 403
++    ).status_code == 404
+ 
+ 
+ # ---------------------------------------------------------------- 03.04
+diff --git a/tests/clinician/test_summary.py b/tests/clinician/test_summary.py
+index fbda71927..3ed0f8df1 100644
+--- a/tests/clinician/test_summary.py
++++ b/tests/clinician/test_summary.py
+@@ -120,15 +120,25 @@ async def test_job_after_confirmation_lists_finished_documents_and_blocks_chat(
+ async def test_intake_staff_and_other_clinicians_cannot_open_summary(
+     client: AsyncClient, db_session: AsyncSession
+ ) -> None:
+-    """00.05: 문서접수는 403, 범위 밖 의료진은 02.05 와 같은 404"""
++    """02.05: 문서접수와 범위 밖 의료진은 없는 접수 건과 같은 404(12-21 PO)"""
+     h, case = await ready_case(client, db_session)
+     await person(db_session, "int01", "정접수", role="intake", position=None)
+     await person(db_session, "doc02", "박의료")
+     # 같은 클라이언트라 쿠키가 바뀐다: 로그인한 직후에 부른다
+     staff = await signed_in(client, "int01")
+-    assert (
+-        await client.get(f"{CASES}/{case}/summary", headers=staff)
+-    ).status_code == 403
++    paths = ("summary", "documents", "draft", "chat", "registration")
++    for path in (*paths, "reason?kind=delete_cancelled"):
++        seen = await client.get(f"{CASES}/{case}/{path}", headers=staff)
++        missing = await client.get(f"{CASES}/no-such-case/{path}", headers=staff)
++        assert seen.status_code == missing.status_code == 404, (path, seen.text)
++        assert seen.json()["error"]["code"] == "CASE_NOT_AVAILABLE"
++        assert missing.json()["error"]["message"] == seen.json()["error"]["message"]
++    denied = [
++        e.detail
++        for e in await db_session.scalars(select(AuditEvent))
++        if (e.detail or {}).get("event") == "CASE_ACCESS_DENIED"
++    ]
++    assert len(denied) == 12, "접근 시도마다 감사 기록이 남는다"
+     other = await signed_in(client, "doc02")
+     hidden = await client.get(f"{CASES}/{case}/summary", headers=other)
+     assert hidden.status_code == 404
+diff --git a/tests/e2e/test_clinician_bundle7.py b/tests/e2e/test_clinician_bundle7.py
+index ddb20d8e7..54476634e 100644
+--- a/tests/e2e/test_clinician_bundle7.py
++++ b/tests/e2e/test_clinician_bundle7.py
+@@ -384,12 +384,12 @@ def test_0801_late_preview_does_not_replace_the_last_scope(page: Page) -> None:
+     answer(held[0], "먼저 고른 범위")
+     page.wait_for_timeout(300)
+     expect(page.locator(".cl-out__sheet")).to_contain_text("나중에 고른 범위")
+-    # 쪽 맞춤 · 축소 · 확대
+-    tools = page.locator(".cl-out__pane .cl-source__toolbar")
+-    tools.get_by_role("button", name="확대").click()
+-    expect(tools).to_contain_text("125%")
+-    tools.get_by_role("button", name="쪽 맞춤").click()
+-    expect(tools).to_contain_text("100%")
++    # ⑤-1: 칸 위쪽 조작을 두지 않고 스크롤로 본다(12-21 PO)
++    pane = page.locator(".cl-out__pane")
++    expect(pane.locator(".cl-pane__head")).to_be_visible()
++    expect(pane.get_by_role("button")).to_have_count(0)
++    scroll = pane.locator(".cl-out__sheet-wrap")
++    assert scroll.evaluate("el => getComputedStyle(el).overflowY") == "auto"
+ 
+ 
+ def test_0801_preview_failure_blocks_print_and_retries(page: Page) -> None:
+@@ -446,7 +446,7 @@ def preview(route: Route) -> None:
+     page.goto(case_url(page, "/export?seq=1"))
+     expect(page.locator(".notice--progress")).to_contain_text(
+         "다른 화면으로 가도 파일은 계속 만들어지며, "
+-        "승인 완료 화면에서 상태를 볼 수 있습니다."
++        "승인본 화면에서 상태를 볼 수 있습니다."
+     )
+     expect(page.locator("#cl-crumbs li:not(.cl-crumbs__sep)").last).to_have_text("파일")
+     expect(page.locator("select.cl-out__select").first).to_have_value(
+@@ -608,7 +608,7 @@ def test_0607_sections_not_copied_stay_out_of_selection(page: Page) -> None:
+     text = page.locator("#copy-preview .cl-approval__text").inner_text()
+     for i in range(left.count()):
+         title = left.nth(i).locator("th").inner_text().split(". ", 1)[1]
+-        assert f"■ {title}" not in text
++        assert title not in text
+ 
+ 
+ def reprocess_body(page: Page, state: str, **extra: object) -> dict[str, object]:
+diff --git a/tests/mediup/test_approval_outputs.py b/tests/mediup/test_approval_outputs.py
+index 0217914f5..c4ad0a29e 100644
+--- a/tests/mediup/test_approval_outputs.py
++++ b/tests/mediup/test_approval_outputs.py
+@@ -68,7 +68,7 @@ async def test_output_flow(client: AsyncClient, db_session: AsyncSession) -> Non
+             page.extract_text() for page in PdfReader(BytesIO(res.content)).pages
+         )
+         assert view["header"]["lines"][1] not in content
+-        assert preview.json()["text"].split("■")[-1].strip().splitlines()[0] in content
++        assert preview.json()["text"].split("\n\n")[-1].splitlines()[0] in content
+     assert (
+         await client.post(
+             base + "/exports",
+diff --git a/tests/mediup/test_copy_render.py b/tests/mediup/test_copy_render.py
+index 6945e548d..ec5eac924 100644
+--- a/tests/mediup/test_copy_render.py
++++ b/tests/mediup/test_copy_render.py
+@@ -1,16 +1,16 @@
+-"""승인본 렌더러 copy@5 (설계 ma-case-summary.md 「검토 · 승인」 머리말 · 복사)"""
++"""승인본 렌더러 copy@6 (설계 ma-case-summary.md 「검토 · 승인」 머리말 · 복사)"""
+ 
+ from datetime import UTC, datetime
+ from typing import Any
+ 
+-from app.services.mediup import copy_render
++from app.services.mediup import copy_render, doc_types
+ 
+ FIRST = (
+-    "[MediUp 타병원 기록 요약] 승인본 1 | 김의료 승인 2026-11-10 09:24 | "
+-    "AI 정리 2026-11-10 09:10"
++    "[MediUp 타병원 기록 요약] 승인본 1 | 승인자 김의료 | 승인 2026-11-10 09:24 | "
++    "AI 요약 생성 2026-11-10 09:10"
+ )
+-LINES = (FIRST, "환자: 김합성 | 1960-01-02 | 기준 문서 2건", copy_render.SOURCE_LINE)
+-TYPES: dict[str, str | None] = {"D1": "referral_letter", "D2": "lab_result"}
++LINES = (FIRST, "환자 김합성 | 1960-01-02 | 기준 문서 2건", copy_render.SOURCE_LINE)
++NAMES = {"D1": "진료의뢰서", "D2": "검사결과지"}
+ KINDS = {"referral": "narrative", "problems": "list", "allergies": "list"}
+ 
+ 
+@@ -77,22 +77,22 @@ def _sections() -> list[dict[str, Any]]:
+ 
+ 
+ def test_the_copy_text_has_the_header_and_one_line_per_item() -> None:
+-    text, spans = copy_render.render(LINES, _sections(), TYPES, KINDS)
++    text, spans = copy_render.render(LINES, _sections(), NAMES, KINDS)
+ 
+     assert text == (
+         f"{LINES[0]}\n{LINES[1]}\n{LINES[2]}\n"
+         "\n"
+-        "■ 의뢰 사유\n"
+-        "- 2026-08-21 · 합성의원 · 흉통 평가 [출처 미확인] [진료의뢰서 p.1]\n"
++        "1. 의뢰 사유\n"
++        "2026-08-21 · 합성의원 · 흉통 평가 [출처 미확인] [진료의뢰서 p.1]\n"
+         "\n"
+-        "■ 진단 · 과거력 · 수술\n"
+-        "- 고혈압 [진료의뢰서 p.1, 검사결과지 p.2]\n"
+-        "- 당뇨 의증 [출처 미확인] [검사결과지]\n"
+-        "- 의료진 메모\n"
++        "2. 진단 · 과거력 · 수술\n"
++        "고혈압 [진료의뢰서 p.1, 검사결과지 p.2]\n"
++        "당뇨 의증 [출처 미확인] [검사결과지]\n"
++        "의료진 메모\n"
+     )
+     assert [s["sectionId"] for s in spans] == ["referral", "problems"]
+-    for span in spans:
+-        assert text[span["start"] : span["end"]].startswith("■ ")
++    for number, span in enumerate(spans, 1):
++        assert text[span["start"] : span["end"]].startswith(f"{number}. ")
+ 
+ 
+ def test_a_section_with_only_absent_lines_is_left_out() -> None:
+@@ -104,7 +104,7 @@ def test_a_section_with_only_absent_lines_is_left_out() -> None:
+         {"itemId": "x", "text": "기재 찾지 못함", "authorship": "ai", "citations": []}
+     ]
+ 
+-    text, spans = copy_render.render(LINES, sections, TYPES, KINDS)
++    text, spans = copy_render.render(LINES, sections, NAMES, KINDS)
+ 
+     assert "알레르기" not in text and "찾지 못함" not in text
+     assert [s["sectionId"] for s in spans] == ["referral", "problems"]
+@@ -113,13 +113,13 @@ def test_a_section_with_only_absent_lines_is_left_out() -> None:
+ 
+ 
+ def test_an_excerpt_is_the_header_and_the_chosen_sections() -> None:
+-    text, spans = copy_render.render(LINES, _sections(), TYPES, KINDS)
++    text, spans = copy_render.render(LINES, _sections(), NAMES, KINDS)
+ 
+     part = copy_render.excerpt(text, spans, ["problems"])
+ 
+-    assert part.startswith(f"{LINES[0]}\n{LINES[1]}\n{LINES[2]}\n\n■ 진단")
++    assert part.startswith(f"{LINES[0]}\n{LINES[1]}\n{LINES[2]}\n\n2. 진단")
+     assert "의뢰 사유" not in part
+-    assert part.endswith("- 의료진 메모\n")
++    assert part.endswith("\n의료진 메모\n")
+ 
+ 
+ def test_the_patient_line_names_exclusions() -> None:
+@@ -136,10 +136,9 @@ def test_the_patient_line_names_exclusions() -> None:
+     single = copy_render.patient_line("김합성", "1960-01-02", None, manifest[:2])
+ 
+     assert line == (
+-        "환자: 김합성 | 1960-01-02 | 등록번호 12345(합성병원) | "
+-        "기준 문서 1건(제외 3건: 처리 실패 1, 환자 확인 불가 1, 의료진 제외 1)"
++        "환자 김합성 | 1960-01-02 | 등록번호 12345(합성병원) | 기준 문서 4건(제외 3)"
+     )
+-    assert single == "환자: 김합성 | 1960-01-02 | 기준 문서 1건(제외 1건: 처리 실패)"
++    assert single == "환자 김합성 | 1960-01-02 | 기준 문서 2건(제외 1)"
+ 
+ 
+ def test_the_first_line_is_in_seoul_time_and_names_the_approval() -> None:
+@@ -151,15 +150,77 @@ def test_the_first_line_is_in_seoul_time_and_names_the_approval() -> None:
+     )
+ 
+     assert line == (
+-        "[MediUp 타병원 기록 요약] 승인본 2 | 김의료 승인 2026-11-10 09:24 | "
+-        "AI 정리 2026-11-10 09:10"
++        "[MediUp 타병원 기록 요약] 승인본 2 | 승인자 김의료 | 승인 2026-11-10 09:24 | "
++        "AI 요약 생성 2026-11-10 09:10"
+     )
+     assert copy_render.inquiry_no(12, 2) == "MU-012-2"
+ 
+ 
+ def test_the_body_hash_ignores_the_patient_line() -> None:
+-    text, _ = copy_render.render(LINES, _sections(), TYPES, KINDS)
+-    other = text.replace(LINES[1], "환자: 이다른 | 1971-05-06 | 기준 문서 2건")
++    text, _ = copy_render.render(LINES, _sections(), NAMES, KINDS)
++    other = text.replace(LINES[1], "환자 이다른 | 1971-05-06 | 기준 문서 2건")
+ 
+     assert copy_render.body_hash(text) == copy_render.body_hash(other)
+     assert copy_render.sha256(text) != copy_render.sha256(other)
++
++
++def test_a_result_line_ends_with_its_date() -> None:
++    """06.07 와이어: '크레아티닌 1.8 mg/dL(2026-08-14) [검사결과지 p.2]'"""
++    section = {
++        "sectionId": "results",
++        "order": 7,
++        "status": "FOUND",
++        "title": {"ko": "주요 검사 결과"},
++        "items": [
++            {
++                "itemId": "x",
++                "text": "크레아티닌 1.8 mg/dL",
++                "date": "2026-08-14",
++                "category": "results",
++                "authorship": "ai",
++                "support": "verified",
++                "citations": [{"kind": "page", "documentId": "D2", "page": 2}],
++            }
++        ],
++    }
++
++    text, _ = copy_render.render(LINES, [section], NAMES, {"results": "list"})
++
++    assert text.splitlines()[-1] == (
++        "크레아티닌 1.8 mg/dL(2026-08-14) [검사결과지 p.2]"
++    )
++
++
++def test_a_skipped_section_keeps_the_numbers_of_the_others() -> None:
++    """화면의 절 번호와 같게: 빠진 절이 있어도 뒤 절 번호를 당기지 않는다"""
++    sections = _sections()
++    next(s for s in sections if s["sectionId"] == "referral")["status"] = "NOT_FOUND"
++
++    text, _ = copy_render.render(LINES, sections, NAMES, KINDS)
++
++    assert "2. 진단 · 과거력 · 수술\n" in text and "1. " not in text
++
++
++def test_sources_use_the_document_names_of_the_screen() -> None:
++    """12-21 PO: 같은 종류가 여러 건이면 화면과 같은 번호 · 작성일로 가린다"""
++    names = doc_types.document_names(
++        [
++            ("a", "referral_letter", None),
++            ("b", "referral_letter", None),
++            ("c", "lab_result", "2026-08-14"),
++            ("d", "lab_result", "2026-08-20"),
++            ("e", "outpatient_note", "2026-08-20"),
++            ("f", None, None),
++        ]
++    )
++
++    assert names == {
++        "a": "진료의뢰서 1",
++        "b": "진료의뢰서 2",
++        "c": "검사결과지(08-14)",
++        "d": "검사결과지(08-20)",
++        "e": "외래기록",
++        "f": "문서 6",
++    }
++    cited = {"kind": "page", "documentId": "b", "page": 1}
++    assert copy_render.citation_label(cited, names) == "진료의뢰서 2 p.1"
+diff --git a/tests/mediup/test_review_api.py b/tests/mediup/test_review_api.py
+index 70eff7fba..8f6998f7a 100644
+--- a/tests/mediup/test_review_api.py
++++ b/tests/mediup/test_review_api.py
+@@ -329,17 +329,17 @@ async def test_approval_freezes_the_copy_text_and_header(
+     assert body["seq"] == 1
+     assert body["inquiryNo"].startswith("MU-") and body["inquiryNo"].endswith("-1")
+     assert lines[0].startswith("[MediUp 타병원 기록 요약] 승인본 1 | 김의료 승인 ")
+-    assert lines[1] == "환자: 김합성 | 1960-01-02 | 기준 문서 2건"
+-    assert lines[2] == "출처 표기: 문장 끝 [문서명 p.쪽]"
++    assert lines[1] == "환자 김합성 | 1960-01-02 | 기준 문서 2건"
++    assert lines[2] == "출처 표기: [문서명 p.쪽]"
+     assert "본태성 고혈압" in text
+     assert "[진료의뢰서 p.1]" in text
+     assert text.endswith("\n") and not text.endswith("\n\n")
+     for span in body["copySections"]:
+-        assert text[span["start"] : span["end"]].startswith("■ ")
++        assert text[span["start"] : span["end"]][0].isdigit()
+     row = await db_session.scalar(select(Approval))
+     assert row is not None
+     assert row.copy_text == text
+-    assert row.renderer == "copy@5"
++    assert row.renderer == "copy@6"
+     assert row.header["timezone"] == "Asia/Seoul"
+     frozen = row.header["scope"]
+     assert frozen["documentSetVersion"]
+@@ -585,8 +585,8 @@ async def test_the_copy_text_route_serves_sections_and_audits(
+     assert full.headers["content-type"].startswith("text/plain")
+     lines = part.text.split("\n")
+     assert lines[0] == approved["copyText"].split("\n")[0]
+-    assert "■ 투약 기록" in part.text
+-    assert "■ 진단" not in part.text
++    assert ". 투약 기록" in part.text
++    assert ". 진단" not in part.text
+     assert unknown.status_code == 422
+     reads = await db_session.scalar(
+         select(func.count())
+diff --git a/tests/mediup/test_server_i18n.py b/tests/mediup/test_server_i18n.py
+index dd0bec4e0..666f33fe8 100644
+--- a/tests/mediup/test_server_i18n.py
++++ b/tests/mediup/test_server_i18n.py
+@@ -1,7 +1,7 @@
+ """MediUp 서버 문구의 카탈로그 (설계 ma-case-summary.md 「문구 카탈로그」)
+ 
+ 오류 문구 · 복사 글 · 절 머리 문구가 `app/i18n/*.json` 에서 나오는지, 그리고 이미 만든
+-승인본의 글(copy@5)이 카탈로그로 옮긴 뒤에도 바이트까지 같은지를 지킨다.
++승인본의 글(copy@6)이 카탈로그로 옮긴 뒤에도 바이트까지 같은지를 지킨다.
+ """
+ 
+ import ast
+@@ -14,16 +14,16 @@
+ 
+ from app import i18n
+ from app.config import settings
+-from app.services.mediup import compose, copy_render
++from app.services.mediup import compose, copy_render, doc_types
+ from app.services.mediup.intake import CaseError
+-from tests.mediup.test_copy_render import KINDS, TYPES, _sections
++from tests.mediup.test_copy_render import KINDS, NAMES, _sections
+ 
+ APP = Path(__file__).parent.parent.parent / "app"
+ SERVER_KEY = re.compile(r"""["'](mediup\.(?:api|copy_text|compose)\.[a-z_.]+)["']""")
+ 
+-# copy@5 로 그린 승인본 한 벌. 카탈로그의 한국어를 고치면 이 값이 깨진다 —
++# copy@6 로 그린 승인본 한 벌. 카탈로그의 한국어를 고치면 이 값이 깨진다 —
+ # 그때는 새 렌더러 이름을 만든다(copy_render 머리 docstring)
+-COPY_SHA256 = "1874236f097b581b53efecc87c445562fd79843b64027056ecd7d0b413ccea37"
++COPY_SHA256 = "ff1598b1c76b13201b7555c5c20ffc779d26dca8eae54dca3fc07c33fb867e4d"
+ 
+ 
+ @pytest.fixture(autouse=True)
+@@ -51,27 +51,31 @@ def _copy(locale: str = i18n.DEFAULT) -> str:
+         ),
+         copy_render.source_line(locale),
+     )
+-    text, _ = copy_render.render(lines, _sections(), TYPES, KINDS, locale)
++    names = doc_types.document_names(
++        [("D1", "referral_letter", None), ("D2", "lab_result", None)], locale
++    )
++    assert locale != i18n.DEFAULT or names == NAMES
++    text, _ = copy_render.render(lines, _sections(), names, KINDS, locale)
+     return text
+ 
+ 
+-def test_the_korean_copy_is_byte_for_byte_what_copy_4_renders() -> None:
++def test_the_korean_copy_is_byte_for_byte_the_frozen_format() -> None:
+     text = _copy()
+ 
+     assert text == (
+-        "[MediUp 타병원 기록 요약] 승인본 1 | 김의료 승인 2026-11-10 09:24 | "
+-        "AI 정리 2026-11-10 09:10\n"
+-        "환자: 김합성 | 1960-01-02 | 등록번호 12345(합성병원) | "
+-        "기준 문서 2건(제외 2건: 처리 실패 1, 다른 환자 1)\n"
+-        "출처 표기: 문장 끝 [문서명 p.쪽]\n"
++        "[MediUp 타병원 기록 요약] 승인본 1 | 승인자 김의료 | 승인 2026-11-10 09:24 | "
++        "AI 요약 생성 2026-11-10 09:10\n"
++        "환자 김합성 | 1960-01-02 | 등록번호 12345(합성병원) | "
++        "기준 문서 4건(제외 2)\n"
++        "출처 표기: [문서명 p.쪽]\n"
+         "\n"
+-        "■ 의뢰 사유\n"
+-        "- 2026-08-21 · 합성의원 · 흉통 평가 [출처 미확인] [진료의뢰서 p.1]\n"
++        "1. 의뢰 사유\n"
++        "2026-08-21 · 합성의원 · 흉통 평가 [출처 미확인] [진료의뢰서 p.1]\n"
+         "\n"
+-        "■ 진단 · 과거력 · 수술\n"
+-        "- 고혈압 [진료의뢰서 p.1, 검사결과지 p.2]\n"
+-        "- 당뇨 의증 [출처 미확인] [검사결과지]\n"
+-        "- 의료진 메모\n"
++        "2. 진단 · 과거력 · 수술\n"
++        "고혈압 [진료의뢰서 p.1, 검사결과지 p.2]\n"
++        "당뇨 의증 [출처 미확인] [검사결과지]\n"
++        "의료진 메모\n"
+     )
+     assert copy_render.sha256(text) == COPY_SHA256
+ 
+
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal), docs/design/ma-case-summary.md (internal)
+
+From d7b9274f5a550c9b6625deb05ce081622fceafa5 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 22:53:53 +0900
+Subject: [PATCH 2/3] =?UTF-8?q?test(clinician):=20=EB=B3=B5=EC=82=AC=20?=
+ =?UTF-8?q?=EA=B8=80=20=EC=83=88=20=ED=98=95=EC=8B=9D=EC=97=90=20=EC=8A=B9?=
+ =?UTF-8?q?=EC=9D=B8=20=EC=8B=9C=ED=97=98=EC=9D=84=20=EB=A7=9E=EC=B6=94?=
+ =?UTF-8?q?=EA=B3=A0=20=EC=B6=9C=EC=B2=98=20=ED=91=9C=EA=B8=B0=20=EC=A4=84?=
+ =?UTF-8?q?=EC=9D=84=20'=EB=AC=B8=EC=84=9C=20=EC=9D=B4=EB=A6=84'=EC=9C=BC?=
+ =?UTF-8?q?=EB=A1=9C=20=EC=93=B4=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/i18n/ko.json b/app/i18n/ko.json
+index 2a90c3915..a292e653b 100644
+--- a/app/i18n/ko.json
++++ b/app/i18n/ko.json
+@@ -198,7 +198,7 @@
+   "intake.page_limit.fix": "문서를 나눠 직접 접수(03.02)한 뒤 확인 필요 폴더의 파일을 지워 주세요.",
+   "mediup.copy_text.header_tag": "[MediUp 타병원 기록 요약]",
+   "mediup.copy_text.unverified_mark": "[출처 미확인]",
+-  "mediup.copy_text.source_line": "출처 표기: [문서명 p.쪽]",
++  "mediup.copy_text.source_line": "출처 표기: [문서 이름 p.쪽]",
+   "mediup.copy_text.attester": "승인자 {attester}",
+   "mediup.copy_text.approved": "승인 {at}",
+   "mediup.copy_text.not_approved": "승인 전",
+@@ -3372,15 +3372,15 @@
+   "clinician.approval.format.col_kind": "줄 종류",
+   "clinician.approval.format.col_line": "복사되는 형식",
+   "clinician.approval.format.narrative": "서술형",
+-  "clinician.approval.format.narrative_line": "〈작성일〉 · 〈작성 기관〉 · 〈문장〉 [문서명 p.쪽]",
++  "clinician.approval.format.narrative_line": "〈작성일〉 · 〈작성 기관〉 · 〈문장〉 [문서 이름 p.쪽]",
+   "clinician.approval.format.results": "검사",
+-  "clinician.approval.format.results_line": "〈항목 값 단위〉(〈검사일〉) [문서명 p.쪽]",
++  "clinician.approval.format.results_line": "〈항목 값 단위〉(〈검사일〉) [문서 이름 p.쪽]",
+   "clinician.approval.format.medications": "투약",
+-  "clinician.approval.format.medications_line": "〈약품명 용량 용법 기간〉 [문서명 p.쪽]",
++  "clinician.approval.format.medications_line": "〈약품명 용량 용법 기간〉 [문서 이름 p.쪽]",
+   "clinician.approval.format.multi": "출처 여러 개",
+-  "clinician.approval.format.multi_line": "〈내용〉 [문서명 p.쪽, 문서명 p.쪽]",
++  "clinician.approval.format.multi_line": "〈내용〉 [문서 이름 p.쪽, 문서 이름 p.쪽]",
+   "clinician.approval.format.unverified": "출처 대조 필요",
+-  "clinician.approval.format.unverified_line": "〈내용〉 [출처 미확인] [문서명 p.쪽]",
++  "clinician.approval.format.unverified_line": "〈내용〉 [출처 미확인] [문서 이름 p.쪽]",
+   "clinician.approval.format.absent": "기재 찾지 못함",
+   "clinician.approval.format.absent_line": "복사하지 않습니다.",
+   "clinician.approval.format.note": "머리말 3줄은 늘 맨 위에 들어갑니다. 작성일 · 작성 기관은 값이 있을 때만 붙습니다.",
+diff --git a/tests/mediup/test_review_api.py b/tests/mediup/test_review_api.py
+index 8f6998f7a..13bb34b34 100644
+--- a/tests/mediup/test_review_api.py
++++ b/tests/mediup/test_review_api.py
+@@ -328,11 +328,13 @@ async def test_approval_freezes_the_copy_text_and_header(
+     lines = text.split("\n")
+     assert body["seq"] == 1
+     assert body["inquiryNo"].startswith("MU-") and body["inquiryNo"].endswith("-1")
+-    assert lines[0].startswith("[MediUp 타병원 기록 요약] 승인본 1 | 김의료 승인 ")
++    assert lines[0].startswith(
++        "[MediUp 타병원 기록 요약] 승인본 1 | 승인자 김의료 | 승인 "
++    )
+     assert lines[1] == "환자 김합성 | 1960-01-02 | 기준 문서 2건"
+-    assert lines[2] == "출처 표기: [문서명 p.쪽]"
++    assert lines[2] == "출처 표기: [문서 이름 p.쪽]"
+     assert "본태성 고혈압" in text
+-    assert "[진료의뢰서 p.1]" in text
++    assert "[진료의뢰서 1 p.1, 진료의뢰서 2 p.1]" in text, "같은 종류는 번호로 가린다"
+     assert text.endswith("\n") and not text.endswith("\n\n")
+     for span in body["copySections"]:
+         assert text[span["start"] : span["end"]][0].isdigit()
+diff --git a/tests/mediup/test_server_i18n.py b/tests/mediup/test_server_i18n.py
+index 666f33fe8..a5467da93 100644
+--- a/tests/mediup/test_server_i18n.py
++++ b/tests/mediup/test_server_i18n.py
+@@ -23,7 +23,7 @@
+ 
+ # copy@6 로 그린 승인본 한 벌. 카탈로그의 한국어를 고치면 이 값이 깨진다 —
+ # 그때는 새 렌더러 이름을 만든다(copy_render 머리 docstring)
+-COPY_SHA256 = "ff1598b1c76b13201b7555c5c20ffc779d26dca8eae54dca3fc07c33fb867e4d"
++COPY_SHA256 = "5236dc12ffb53c5b6c90a5166cea7706e2bd1e6a8d6d59b3f30844dc86363a3c"
+ 
+ 
+ @pytest.fixture(autouse=True)
+@@ -67,7 +67,7 @@ def test_the_korean_copy_is_byte_for_byte_the_frozen_format() -> None:
+         "AI 요약 생성 2026-11-10 09:10\n"
+         "환자 김합성 | 1960-01-02 | 등록번호 12345(합성병원) | "
+         "기준 문서 4건(제외 2)\n"
+-        "출처 표기: [문서명 p.쪽]\n"
++        "출처 표기: [문서 이름 p.쪽]\n"
+         "\n"
+         "1. 의뢰 사유\n"
+         "2026-08-21 · 합성의원 · 흉통 평가 [출처 미확인] [진료의뢰서 p.1]\n"
+
+
+# 공개본에서 뺀 파일: docs/design/ma-case-summary.md (internal)
+
+From db376a9470f5f1706dbfebf2ecefbf23a9d09ee6 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 02:17:04 +0900
+Subject: [PATCH 3/3] =?UTF-8?q?feat(clinician):=20=EB=AC=B8=EC=84=9C=20?=
+ =?UTF-8?q?=EC=9D=B4=EB=A6=84=EC=9D=84=20'{=EC=A2=85=EB=A5=98}=20{?=
+ =?UTF-8?q?=EB=B2=88=ED=98=B8}'=EB=A1=9C=20=ED=86=B5=EC=9D=BC=ED=95=98?=
+ =?UTF-8?q?=EA=B3=A0=20=EB=B3=B5=EC=82=AC=20=ED=98=95=EC=8B=9D=20PO=20?=
+ =?UTF-8?q?=EB=8B=B5=EC=9D=84=20=EB=B0=98=EC=98=81=ED=95=9C=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+번호는 처음 읽은 순서로 고정한다. 출처 대조가 필요한 줄은 [출처 미확인]만 쓰고,
+절 고정 문구 앞의 기호를 뺀다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/i18n/en.json b/app/i18n/en.json
+index 22814d454..2b80202fa 100644
+--- a/app/i18n/en.json
++++ b/app/i18n/en.json
+@@ -3223,7 +3223,6 @@
+   "clinician.summary.searched": "Documents searched",
+   "clinician.summary.searched_scope": "{n} documents searched ({ex} of {total} received excluded), record period {from} – {to}",
+   "clinician.summary.searched_scope_no_period": "{n} documents searched ({ex} of {total} received excluded)",
+-  "clinician.source.name_dated": "{name} ({date})",
+   "clinician.source.name_numbered": "{name} {n}",
+   "clinician.summary.sources_count": "| {m} sources",
+   "clinician.summary.multi_notice": "The same item appears in several records. The writing hospital and date are shown together.",
+@@ -3478,7 +3477,7 @@
+   "clinician.approval.format.multi": "Several sources",
+   "clinician.approval.format.multi_line": "〈content〉 [document p.page, document p.page]",
+   "clinician.approval.format.unverified": "Source check needed",
+-  "clinician.approval.format.unverified_line": "〈content〉 [Source unverified] [document p.page]",
++  "clinician.approval.format.unverified_line": "〈content〉 [Source unverified]",
+   "clinician.approval.format.absent": "Not found in records",
+   "clinician.approval.format.absent_line": "Not copied.",
+   "clinician.approval.format.note": "The three header lines always come first. Written date and issuer appear only when present.",
+diff --git a/app/i18n/ko.json b/app/i18n/ko.json
+index a292e653b..3332f531c 100644
+--- a/app/i18n/ko.json
++++ b/app/i18n/ko.json
+@@ -3125,7 +3125,6 @@
+   "clinician.summary.searched": "찾아본 문서",
+   "clinician.summary.searched_scope": "찾아본 문서 {n}건(받은 문서 {total}건 중 {ex}건 제외), 기록 기간 {from} ~ {to}",
+   "clinician.summary.searched_scope_no_period": "찾아본 문서 {n}건(받은 문서 {total}건 중 {ex}건 제외)",
+-  "clinician.source.name_dated": "{name}({date})",
+   "clinician.source.name_numbered": "{name} {n}",
+   "clinician.summary.sources_count": "| 출처 {m}개",
+   "clinician.summary.multi_notice": "같은 항목이 여러 기록에 있습니다. 작성한 병원과 날짜를 함께 표시합니다.",
+@@ -3380,7 +3379,7 @@
+   "clinician.approval.format.multi": "출처 여러 개",
+   "clinician.approval.format.multi_line": "〈내용〉 [문서 이름 p.쪽, 문서 이름 p.쪽]",
+   "clinician.approval.format.unverified": "출처 대조 필요",
+-  "clinician.approval.format.unverified_line": "〈내용〉 [출처 미확인] [문서 이름 p.쪽]",
++  "clinician.approval.format.unverified_line": "〈내용〉 [출처 미확인]",
+   "clinician.approval.format.absent": "기재 찾지 못함",
+   "clinician.approval.format.absent_line": "복사하지 않습니다.",
+   "clinician.approval.format.note": "머리말 3줄은 늘 맨 위에 들어갑니다. 작성일 · 작성 기관은 값이 있을 때만 붙습니다.",
+diff --git a/app/routers/clinician_chat.py b/app/routers/clinician_chat.py
+index c3311f216..01066ce83 100644
+--- a/app/routers/clinician_chat.py
++++ b/app/routers/clinician_chat.py
+@@ -223,6 +223,7 @@ def scope_view(chat: Chat) -> dict[str, Any]:
+                 # 05.05a ② 문서 이름: 04.07 처럼 파일명(이 화면은 환자 확인 뒤에만 열림)
+                 "fileName": row["fileName"],
+                 "documentType": row["type"],
++                "typeNo": row["typeNo"],
+                 "recordDate": str(row["recordDate"])[:10]
+                 if row["recordDate"]
+                 else None,
+diff --git a/app/services/clinician/summary.py b/app/services/clinician/summary.py
+index 91c42f86b..391bdfa60 100644
+--- a/app/services/clinician/summary.py
++++ b/app/services/clinician/summary.py
+@@ -142,6 +142,8 @@ def finished_documents(snapshot: status.Snapshot) -> list[dict[str, Any]]:
+         {
+             "documentId": m.slot.public_id,
+             "documentType": m.document_type,
++            # 문서 이름의 번호(12-22 PO). 화면은 '{종류} {번호}'로 쓴다
++            "typeNo": m.number,
+             "pages": m.slot.page_count or 0,
+             "recordDate": m.segments[0].record_date if m.segments else None,
+         }
+@@ -451,6 +453,7 @@ def document_rows(snapshot: status.Snapshot) -> list[dict[str, Any]]:
+                 "docRef": row["docRef"],
+                 "fileName": row["fileName"],
+                 "type": member.document_type if known else None,
++                "typeNo": member.number if known else None,
+                 "recordDate": first.record_date if first else None,
+                 "pages": member.slot.page_count or 0,
+                 "status": status_,
+diff --git a/app/services/mediup/approvals.py b/app/services/mediup/approvals.py
+index adda66bb8..b00bd99e7 100644
+--- a/app/services/mediup/approvals.py
++++ b/app/services/mediup/approvals.py
+@@ -682,7 +682,7 @@ class Rendered:
+ 
+ 
+ def _names(snapshot: status.Snapshot, revision: SummaryRevision) -> dict[str, str]:
+-    """출처의 문서 이름. 화면의 문서 목록(finished_documents)과 같은 순서"""
++    """출처의 문서 이름. 화면(finished_documents 의 typeNo)과 같은 번호"""
+     names = {
+         m["documentId"]: i18n.text(doc_types.label_key(m.get("documentType")))
+         for m in revision.manifest or []
+@@ -690,11 +690,7 @@ def _names(snapshot: status.Snapshot, revision: SummaryRevision) -> dict[str, st
+     names.update(
+         doc_types.document_names(
+             [
+-                (
+-                    m.slot.public_id,
+-                    m.document_type,
+-                    m.segments[0].record_date if m.segments else None,
+-                )
++                (m.slot.public_id, m.document_type, m.number)
+                 for m in snapshot.members
+                 if m.openable
+             ]
+diff --git a/app/services/mediup/copy_render.py b/app/services/mediup/copy_render.py
+index 30949d4ef..48f12228b 100644
+--- a/app/services/mediup/copy_render.py
++++ b/app/services/mediup/copy_render.py
+@@ -7,7 +7,9 @@
+ 한국어 값을 고치면 새 승인본의 글이 바뀐다 — `tests/mediup/test_copy_render.py`
+ 가 copy@6 의 글을 고정한다.
+ copy@6 은 머리말 세 줄 · 절 제목('1. 절 이름') · 항목 줄을 06.07 와이어 형식으로 쓰고,
+-출처를 화면과 같은 문서 이름과 번호로 쓴다('진료의뢰서 2 p.1', 12-21 PO).
++출처를 화면과 같은 문서 이름과 번호로 쓴다('진료의뢰서 1 p.1', 12-22 PO). 출처를
++대조하지 못한 줄은 '[출처 미확인]'만 붙이고 원문 출처를 쓰지 않는다. 절 아래 고정
++문구에는 기호를 붙이지 않는다.
+ copy@5 는 등록번호를 '등록번호 {번호}({발급 병원})'로만
+ 싣고 발급 병원을 모르면 뺀다(06.07 ⑥, 12-16 11:50 PO).
+ copy@4 가 copy@3 과 다른 점은 출처의 문서 유형 이름을 화면과
+@@ -148,13 +150,13 @@ def _item_line(
+     if kind != "narrative" and item.get("category") == "results" and item.get("date"):
+         # 06.07 와이어: '크레아티닌 1.8 mg/dL(2026-08-14)'
+         text = f"{text}({item['date']})"
+-    tail = []
+-    if needs_source_check(item):
+-        tail.append(i18n.text("mediup.copy_text.unverified_mark", locale))
+-    sources = _sources(item, names, locale)
+-    if sources:
+-        tail.append(sources)
+-    return " ".join([text, *tail])
++    # 대조하지 못한 줄은 표시만 붙인다. 출처를 함께 쓰면 대조한 줄로 읽힌다(12-22 PO)
++    tail = (
++        i18n.text("mediup.copy_text.unverified_mark", locale)
++        if needs_source_check(item)
++        else _sources(item, names, locale)
++    )
++    return f"{text} {tail}" if tail else text
+ 
+ 
+ def _normalize(text: str) -> str:
+@@ -193,7 +195,7 @@ def render(
+         block = [f"{number}. {_pick(section['title'], locale)}"]
+         note = section.get("note")
+         if isinstance(note, dict) and _pick(note, locale):
+-            block.append(f"※ {_pick(note, locale)}")
++            block.append(_pick(note, locale))
+         kind = kinds.get(section["sectionId"], "list")
+         block.extend(_item_line(item, kind, names, locale) for item in items)
+         chunk = _normalize("\n".join(block))
+diff --git a/app/services/mediup/doc_types.py b/app/services/mediup/doc_types.py
+index 37d4863a0..fe078e3d2 100644
+--- a/app/services/mediup/doc_types.py
++++ b/app/services/mediup/doc_types.py
+@@ -13,8 +13,6 @@
+ 
+ from __future__ import annotations
+ 
+-from collections import Counter
+-
+ from app import i18n
+ 
+ OTHER = "other"  # 요약 제외 문서
+@@ -49,36 +47,22 @@ def summarized(value: str | None) -> bool:
+ 
+ 
+ def document_names(
+-    documents: list[tuple[str, str | None, str | None]], locale: str = i18n.DEFAULT
++    documents: list[tuple[str, str | None, int]], locale: str = i18n.DEFAULT
+ ) -> dict[str, str]:
+-    """출처에 쓰는 문서 이름(04.01 조건별 문구 12-15). documentId → 이름
++    """출처에 쓰는 문서 이름 '{종류} {번호}'(12-22 PO). documentId → 이름
+ 
+-    `documents` 는 문서 목록 순서의 (documentId, 유형, 작성일). 화면 case-frame.js 의
+-    docLabels 와 같은 규칙이고 tests/clinician/test_doc_types.py 가 둘을 맞춘다.
+-    같은 이름이 2건 이상이면 작성일 '{이름}({MM-DD})', 작성일이 없거나 겹치면
+-    그 이름 안의 순서 '{이름} {n}'.
++    `documents` 는 (documentId, 유형, 번호). 번호는 `status.Member.number` 이고 화면
++    case-frame.js 의 docLabels 도 같은 번호를 쓴다. 한 건뿐이어도 번호를 붙이고
++    작성일은 붙이지 않는다. 유형 값이 없으면 '문서 {번호}'.
+     """
+-    base = [
+-        i18n.text(label_key(kind), locale)
++    return {
++        document_id: i18n.text(
++            "clinician.source.name_numbered",
++            locale,
++            name=i18n.text(label_key(kind), locale),
++            n=number,
++        )
+         if kind
+-        else i18n.text("clinician.summary.doc_fallback", locale, n=index + 1)
+-        for index, (_, kind, _) in enumerate(documents)
+-    ]
+-    days = [(written or "")[5:10] for _, _, written in documents]
+-    same = Counter(base)
+-    same_day = Counter(zip(base, days, strict=True))
+-    seen: Counter[str] = Counter()
+-    names: dict[str, str] = {}
+-    for (document_id, _, _), name, day in zip(documents, base, days, strict=True):
+-        seen[name] += 1
+-        if same[name] == 1:
+-            names[document_id] = name
+-        elif day and same_day[(name, day)] == 1:
+-            names[document_id] = i18n.text(
+-                "clinician.source.name_dated", locale, name=name, date=day
+-            )
+-        else:
+-            names[document_id] = i18n.text(
+-                "clinician.source.name_numbered", locale, name=name, n=seen[name]
+-            )
+-    return names
++        else i18n.text("clinician.summary.doc_fallback", locale, n=number)
++        for document_id, kind, number in documents
++    }
+diff --git a/app/services/mediup/status.py b/app/services/mediup/status.py
+index 8fcb44640..53548f222 100644
+--- a/app/services/mediup/status.py
++++ b/app/services/mediup/status.py
+@@ -29,7 +29,7 @@
+     SummaryRevision,
+ )
+ from app.services import clinical_context, clock
+-from app.services.mediup import facts, forms
++from app.services.mediup import doc_types, facts, forms
+ 
+ # 마지막 수신에서 이만큼 지나면 '전송 중단'
+ INTERRUPTED_AFTER = timedelta(minutes=10)
+@@ -55,6 +55,8 @@ class Member:
+     # received · processing · included · excluded · failed
+     state: str = "processing"
+     reason_code: str | None = None
++    # 문서 이름의 번호(12-22 PO). 읽기가 끝난 문서만 1부터, 나머지는 0
++    number: int = 0
+ 
+     @property
+     def included(self) -> bool:
+@@ -249,6 +251,29 @@ async def revisions(session: AsyncSession, case_id: int) -> list[SummaryRevision
+     return list(rows)
+ 
+ 
++def _number(done: list[Member]) -> None:
++    """같은 종류 안에서 처음 읽은 순서대로 번호를 매긴다(12-22 PO)
++
++    끝난 읽기는 바뀌지 않으므로(DocumentReading) 뒤에 끝난 문서는 다음 번호를 받고
++    앞 번호는 그대로다. 요약에서 빼거나 다른 환자 문서로 뺀 문서도 자리가 남아 그
++    번호를 비워 둔다. 화면의 정렬과는 관계없다.
++    """
++    counts: dict[str | None, int] = defaultdict(int)
++
++    def first_read(member: Member) -> tuple[datetime, int]:
++        at = member.reading.finished_at if member.reading else None
++        return (
++            _aware(at) if at else datetime.max.replace(tzinfo=UTC),
++            member.slot.position,
++        )
++
++    for member in sorted(done, key=first_read):
++        kind = member.document_type
++        group = doc_types.canonical(kind) if kind else None
++        counts[group] += 1
++        member.number = counts[group]
++
++
+ def _progress(members: list[Member]) -> dict[str, int]:
+     counts = {"done": 0, "processing": 0, "failed": 0}
+     for member in members:
+@@ -478,6 +503,7 @@ def build(
+                 segments=member.segments,
+             )
+         )
++    _number(done)
+     if not candidates:
+         return build("blocked", None, None)
+     judgement = facts.judge(candidates)
+diff --git a/app/static/js/clinician/case-frame.js b/app/static/js/clinician/case-frame.js
+index 44836c967..abdc6cc85 100644
+--- a/app/static/js/clinician/case-frame.js
++++ b/app/static/js/clinician/case-frame.js
+@@ -30,41 +30,18 @@ export function named(value) {
+     return value[lang] || value.ko || '';
+ }
+ 
+-/** 출처 링크와 원문 칸의 문서 이름. 유형 값이 없으면 '문서 {n}', 목록 밖 값은 그 밖의 진료기록 */
+-export function docName(doc, index) {
+-    if (doc && doc.documentType) return typeName(doc.documentType);
+-    return t('clinician.summary.doc_fallback', { n: (index ?? 0) + 1 });
+-}
+-
+ /**
+- * 출처 링크의 문서 이름(04.01 조건별 문구 12-15, 출처 링크를 쓰는 모든 화면).
+- * 같은 이름 문서가 2건 이상이면 작성일을 붙여 '{문서명}({MM-DD})', 작성일이 없거나 같은 이름
+- * 문서끼리 같으면 문서 목록(04.07) 순서 번호를 붙여 '{문서명} {n}'. 그 밖은 문서명 그대로.
+- * documents 는 문서 목록 순서. 돌려주는 Map 은 documentId → 이름.
++ * 문서 이름 '{종류} {번호}'(12-22 PO, 의료진 모든 화면). 한 건뿐이어도 번호를 붙이고 작성일은 붙이지
++ * 않는다. 번호(typeNo)는 서버가 처음 읽은 순서로 매긴 값이라 목록 정렬과 관계없이 같다.
++ * 유형 값이 없으면 '문서 {번호}', 목록 밖 값은 그 밖의 진료기록.
+  */
++export function docName(type, no) {
++    return type ? t('clinician.source.name_numbered', { name: typeName(type), n: no }) : t('clinician.summary.doc_fallback', { n: no || 1 });
++}
++
++/** 출처 링크와 원문 칸의 문서 이름. 돌려주는 Map 은 documentId → 이름. 유형을 모르는 처리 중 문서는 없다 */
+ export function docLabels(documents) {
+-    const list = documents || [];
+-    const names = list.map((doc, i) => docName(doc, i));
+-    const groups = new Map();
+-    list.forEach((doc, i) => {
+-        const group = groups.get(names[i]) || [];
+-        group.push(i);
+-        groups.set(names[i], group);
+-    });
+-    const labels = new Map();
+-    for (const [name, members] of groups) {
+-        members.forEach((i, order) => {
+-            const doc = list[i];
+-            let label = name;
+-            if (members.length > 1) {
+-                const day = doc.recordDate ? String(doc.recordDate).slice(5, 10) : '';
+-                const clash = !day || members.some((j) => j !== i && list[j].recordDate && String(list[j].recordDate).slice(5, 10) === day);
+-                label = clash ? t('clinician.source.name_numbered', { name, n: order + 1 }) : t('clinician.source.name_dated', { name, date: day });
+-            }
+-            labels.set(doc.documentId, label);
+-        });
+-    }
+-    return labels;
++    return new Map((documents || []).filter((doc) => doc.typeNo).map((doc) => [doc.documentId, docName(doc.documentType, doc.typeNo)]));
+ }
+ 
+ /* ------------------------------------------------------------ ⑰ 환자 고정 줄 */
+diff --git a/app/static/js/clinician/document.js b/app/static/js/clinician/document.js
+index 8e631cef9..3ceeb4074 100644
+--- a/app/static/js/clinician/document.js
++++ b/app/static/js/clinician/document.js
+@@ -10,8 +10,7 @@ import { pageReader, regions } from './page-image.js';
+ import { confirmPatientFirst, handleAuthFailure } from './session.js';
+ import { stateView } from './states.js';
+ import { button, h, icon, iconButton, metaText, notice, rowEnd, selectableRow, toolbarButton } from './ui.js';
+-import { API, casePath, crumbs, patientBar, outlineEntries, sidebar } from './case-frame.js';
+-import { typeName } from '../doc-types.js';
++import { API, casePath, crumbs, docName, patientBar, outlineEntries, sidebar } from './case-frame.js';
+ 
+ const GROUP_KEYS = {
+     diagnosis: 'clinician.document.group.diagnosis',
+@@ -78,11 +77,11 @@ function draw() {
+     docCrumb();
+     sidebar({ ref: view.ref, current: 'documents', toc: outlineEntries(data.outline), documents: data.counts?.listed || null, chat: data.settings?.chat, chatReady: (data.counts?.done ?? 0) > 0, review: data.settings?.review ? data.review : null });
+ 
+-    const docType = typeName(view.data.type);
++    const title = docName(view.data.type, view.data.typeNo);
+     const meta = [data.issuer, data.recordDate ? t('clinician.documents.written', { date: data.recordDate }) : t('clinician.documents.written_missing')].filter(Boolean).join(' | ');
+     const head = h('div', { class: 'cl-doc__head' },
+         h('div', { class: 'cl-doc__heading' },
+-            h('h1', { class: 'cl-doc__title', id: 'cl-doc-title', tabindex: '-1' }, docType),
++            h('h1', { class: 'cl-doc__title', id: 'cl-doc-title', tabindex: '-1' }, title),
+             metaText({ size: 14, children: meta })),
+         button({ variant: 'secondary', size: 'sm', icon: 'chevron-left', label: t('clinician.document.back'), onClick: goBack }));
+ 
+@@ -147,7 +146,7 @@ async function show(page) {
+     }
+     view.stage.removeAttribute('aria-busy');
+     const sheet = h('div', { class: 'cl-source__sheet' },
+-        h('img', { class: 'cl-source__image', src: image.url, alt: t('clinician.source.page_alt', { doc: typeName(view.data.type), page }) }));
++        h('img', { class: 'cl-source__image', src: image.url, alt: t('clinician.source.page_alt', { doc: docName(view.data.type, view.data.typeNo), page }) }));
+     for (const box of regions(view.selected?.box, page)) {
+         const mark = h('span', { class: 'cl-source__mark', 'aria-hidden': 'true' });
+         mark.style.left = `${box.x * 100}%`;
+@@ -265,7 +264,7 @@ function openRow(row, node) {
+     show(row.page);
+ }
+ 
+-/** 경로 줄: '원문'은 04.07 링크, 끝에 이 문서의 유형 */
++/** 경로 줄: '원문'은 04.07 링크, 끝에 이 문서의 이름 */
+ function docCrumb() {
+     const list = document.querySelector('#cl-crumbs ol');
+     if (!list || list.querySelector('[data-doc-crumb]')) return;
+@@ -275,6 +274,6 @@ function docCrumb() {
+     }
+     list.append(
+         h('li', { class: 'cl-crumbs__sep', 'aria-hidden': 'true', dataset: { docCrumb: '1' } }, icon('chevron-right')),
+-        h('li', { dataset: { docCrumb: '1' } }, h('span', { 'aria-current': 'page' }, typeName(view.data.type))),
++        h('li', { dataset: { docCrumb: '1' } }, h('span', { 'aria-current': 'page' }, docName(view.data.type, view.data.typeNo))),
+     );
+ }
+diff --git a/tests/clinician/test_doc_types.py b/tests/clinician/test_doc_types.py
+index 41418ec33..71350bd76 100644
+--- a/tests/clinician/test_doc_types.py
++++ b/tests/clinician/test_doc_types.py
+@@ -312,3 +312,48 @@ async def test_old_extract_failed_reading_shows_as_no_items(
+     assert row["extract"] == "empty"
+     # 원문을 열 수 있는지는 공용 판정(status.openable: 추출 ok 만)을 따른다
+     assert row["openable"] is False
++
++
++@pytest.mark.asyncio
++async def test_document_numbers_follow_the_first_reading_and_never_move(
++    client: AsyncClient, db_session: AsyncSession
++) -> None:
++    """12-22 PO: '{종류} {번호}'의 번호는 처음 읽은 순서이고 바뀌지 않는다
++
++    뺀 문서의 번호는 비우고, 뒤에 읽은 문서는 목록 앞자리여도 다음 번호를 받는다.
++    """
++    h, case = await ready_case(
++        client, db_session, [record(document_type="outpatient_note") for _ in range(3)]
++    )
++    row = await case_row(db_session, case)
++    members = (await status.snapshot(db_session, row)).members
++    first, second, third = members
++    # 읽기가 끝난 순서: 셋째 → 둘째 → 첫째
++    for minute, member in enumerate((third, second, first)):
++        assert member.reading is not None
++        member.reading.finished_at = datetime(2026, 12, 22, 1, minute, tzinfo=UTC)
++    first.reading.status = ReadingStatus.RUNNING  # type: ignore[union-attr]
++    await db_session.commit()
++
++    async def numbers() -> dict[str, int]:
++        body = (await client.get(f"{CASES}/{case}/documents", headers=h)).json()
++        return {r["docRef"]: r["typeNo"] for r in body["items"]}
++
++    before = await numbers()
++    assert before[third.slot.public_id] == 1 and before[second.slot.public_id] == 2
++    assert before[first.slot.public_id] is None
++
++    first.reading.status = ReadingStatus.DONE  # type: ignore[union-attr]
++    db_session.add(
++        DocumentDecision(
++            case_id=row.id,
++            document_id=third.slot.id,
++            include=False,
++            reason_code="WRONG_PATIENT",
++            by_ref="doc01",
++            at=datetime.now(UTC),
++        )
++    )
++    await db_session.commit()
++
++    assert await numbers() == {second.slot.public_id: 2, first.slot.public_id: 3}
+diff --git a/tests/clinician/test_documents.py b/tests/clinician/test_documents.py
+index 9774b107c..581c6bac9 100644
+--- a/tests/clinician/test_documents.py
++++ b/tests/clinician/test_documents.py
+@@ -38,6 +38,7 @@ async def test_document_list_rows_and_search_keep_no_query_text(
+             "docRef",
+             "fileName",
+             "type",
++            "typeNo",
+             "recordDate",
+             "pages",
+             "status",
+diff --git a/tests/e2e/test_clinician_bundle5.py b/tests/e2e/test_clinician_bundle5.py
+index 91c2a1a39..744ab9ef6 100644
+--- a/tests/e2e/test_clinician_bundle5.py
++++ b/tests/e2e/test_clinician_bundle5.py
+@@ -282,7 +282,8 @@ def same_name(dates: tuple[str | None, str | None]) -> Any:
+     def change(body: dict[str, Any]) -> None:
+         two_sources(body)
+         for doc, day in zip(body["documents"][:2], dates, strict=True):
+-            doc.update(documentType="referral_letter", recordDate=day)
++            no = 1 if doc is body["documents"][0] else 3
++            doc.update(documentType="referral_letter", recordDate=day, typeNo=no)
+ 
+     return change
+ 
+@@ -325,17 +326,16 @@ def test_0406_multi_source_side_by_side_with_position(page: Page) -> None:
+ @pytest.mark.parametrize(
+     ("dates", "labels"),
+     [
+-        (("2026-08-21", "2026-07-30"), ["진료의뢰서(08-21)", "진료의뢰서(07-30)"]),
+-        (("2026-08-21", "2026-08-21"), ["진료의뢰서 1", "진료의뢰서 2"]),
+-        ((None, "2026-07-30"), ["진료의뢰서 1", "진료의뢰서(07-30)"]),
++        (("2026-08-21", "2026-07-30"), ["진료의뢰서 1", "진료의뢰서 3"]),
++        ((None, None), ["진료의뢰서 1", "진료의뢰서 3"]),
+     ],
+ )
+-def test_same_name_documents_get_date_or_order(
++def test_document_names_are_the_type_and_the_server_number(
+     page: Page, dates: tuple[str | None, str | None], labels: list[str]
+ ) -> None:
+-    """04.01 조건별 문구(12-15): 같은 이름 문서는 '{문서명}({MM-DD})'
++    """12-22 PO: 문서 이름은 '{종류} {번호}'. 작성일을 붙이지 않는다
+ 
+-    날짜가 없거나 같으면 '{문서명} {n}'(문서 목록 순서).
++    번호는 서버가 준 값이라 앞 번호가 비어 있어도(뺀 문서) 당기지 않는다.
+     """
+     b4.rewrite(page, same_name(dates))
+     b4.sign_in(page)
+@@ -564,10 +564,10 @@ def test_0408_table_cells_empty_rows_and_expand(page: Page) -> None:
+     doc_view(page, as_referral)
+     doc = open_document(page)
+     extract = page.locator("#cl-doc-extract")
+-    expect(page.locator("#cl-doc-title")).to_have_text("진료의뢰서")
++    expect(page.locator("#cl-doc-title")).to_have_text("진료의뢰서 1")
+     crumbs = page.locator("#cl-crumbs")
+     expect(crumbs.get_by_role("link", name="원문")).to_be_visible()
+-    expect(crumbs.locator("[aria-current='page']")).to_have_text("진료의뢰서")
++    expect(crumbs.locator("[aria-current='page']")).to_have_text("진료의뢰서 1")
+     expect(page.get_by_role("button", name="읽던 곳으로 돌아가기")).to_be_visible()
+     expect(extract).to_contain_text(
+         "추출 결과는 원문과 비교해 확인해 주세요. "
+diff --git a/tests/e2e/test_clinician_bundle7.py b/tests/e2e/test_clinician_bundle7.py
+index 54476634e..b1321555e 100644
+--- a/tests/e2e/test_clinician_bundle7.py
++++ b/tests/e2e/test_clinician_bundle7.py
+@@ -798,12 +798,14 @@ def compare(route: Route) -> None:
+                 {
+                     "documentId": "doc_lab",
+                     "documentType": "lab_result",
++                    "typeNo": 1,
+                     "pages": 3,
+                     "recordDate": "2026-08-14",
+                 },
+                 {
+                     "documentId": "doc_note",
+                     "documentType": "other",
++                    "typeNo": 1,
+                     "pages": 5,
+                     "recordDate": "2026-08-20",
+                 },
+@@ -861,7 +863,7 @@ def compare(route: Route) -> None:
+     expect(pane).to_be_hidden()
+     tools.get_by_role("button", name="원문 대조").click()
+     expect(pane).to_be_visible()
+-    expect(pane.locator(".cl-pane__title")).to_have_text("검사결과지 p.2")
++    expect(pane.locator(".cl-pane__title")).to_have_text("검사결과지 1 p.2")
+     expect(pane).to_contain_text("작성일 2026-08-14")
+     expect(pane.get_by_role("button", name="넓게 보기")).to_be_visible()
+     expect(pane.locator(".cl-source__mark")).to_have_count(1)
+@@ -873,9 +875,9 @@ def compare(route: Route) -> None:
+     expect(rows.nth(1).locator(".source-link")).to_have_count(2)
+     rows.nth(1).locator("th").click()
+     expect(rows.nth(1)).to_have_attribute("aria-selected", "true")
+-    expect(pane.locator(".cl-pane__title")).to_have_text("요약 제외 문서 p.5")
++    expect(pane.locator(".cl-pane__title")).to_have_text("요약 제외 문서 1 p.5")
+     rows.nth(1).locator(".source-link").nth(1).click()
+-    expect(pane.locator(".cl-pane__title")).to_have_text("요약 제외 문서 p.4")
++    expect(pane.locator(".cl-pane__title")).to_have_text("요약 제외 문서 1 p.4")
+     pane.get_by_role("button", name="원문 닫기").click()
+     expect(pane).to_be_hidden()
+ 
+diff --git a/tests/mediup/test_copy_render.py b/tests/mediup/test_copy_render.py
+index ec5eac924..18e2ae76a 100644
+--- a/tests/mediup/test_copy_render.py
++++ b/tests/mediup/test_copy_render.py
+@@ -10,7 +10,7 @@
+     "AI 요약 생성 2026-11-10 09:10"
+ )
+ LINES = (FIRST, "환자 김합성 | 1960-01-02 | 기준 문서 2건", copy_render.SOURCE_LINE)
+-NAMES = {"D1": "진료의뢰서", "D2": "검사결과지"}
++NAMES = {"D1": "진료의뢰서 1", "D2": "검사결과지 1"}
+ KINDS = {"referral": "narrative", "problems": "list", "allergies": "list"}
+ 
+ 
+@@ -83,11 +83,11 @@ def test_the_copy_text_has_the_header_and_one_line_per_item() -> None:
+         f"{LINES[0]}\n{LINES[1]}\n{LINES[2]}\n"
+         "\n"
+         "1. 의뢰 사유\n"
+-        "2026-08-21 · 합성의원 · 흉통 평가 [출처 미확인] [진료의뢰서 p.1]\n"
++        "2026-08-21 · 합성의원 · 흉통 평가 [출처 미확인]\n"
+         "\n"
+         "2. 진단 · 과거력 · 수술\n"
+-        "고혈압 [진료의뢰서 p.1, 검사결과지 p.2]\n"
+-        "당뇨 의증 [출처 미확인] [검사결과지]\n"
++        "고혈압 [진료의뢰서 1 p.1, 검사결과지 1 p.2]\n"
++        "당뇨 의증 [출처 미확인]\n"
+         "의료진 메모\n"
+     )
+     assert [s["sectionId"] for s in spans] == ["referral", "problems"]
+@@ -165,7 +165,7 @@ def test_the_body_hash_ignores_the_patient_line() -> None:
+ 
+ 
+ def test_a_result_line_ends_with_its_date() -> None:
+-    """06.07 와이어: '크레아티닌 1.8 mg/dL(2026-08-14) [검사결과지 p.2]'"""
++    """06.07 와이어: '크레아티닌 1.8 mg/dL(2026-08-14) [검사결과지 1 p.2]'"""
+     section = {
+         "sectionId": "results",
+         "order": 7,
+@@ -187,7 +187,7 @@ def test_a_result_line_ends_with_its_date() -> None:
+     text, _ = copy_render.render(LINES, [section], NAMES, {"results": "list"})
+ 
+     assert text.splitlines()[-1] == (
+-        "크레아티닌 1.8 mg/dL(2026-08-14) [검사결과지 p.2]"
++        "크레아티닌 1.8 mg/dL(2026-08-14) [검사결과지 1 p.2]"
+     )
+ 
+ 
+@@ -202,25 +202,35 @@ def test_a_skipped_section_keeps_the_numbers_of_the_others() -> None:
+ 
+ 
+ def test_sources_use_the_document_names_of_the_screen() -> None:
+-    """12-21 PO: 같은 종류가 여러 건이면 화면과 같은 번호 · 작성일로 가린다"""
++    """12-22 PO: 한 건뿐이어도 '{종류} {번호}'. 작성일은 붙이지 않는다"""
+     names = doc_types.document_names(
+         [
+-            ("a", "referral_letter", None),
+-            ("b", "referral_letter", None),
+-            ("c", "lab_result", "2026-08-14"),
+-            ("d", "lab_result", "2026-08-20"),
+-            ("e", "outpatient_note", "2026-08-20"),
+-            ("f", None, None),
++            ("a", "referral_letter", 1),
++            ("b", "referral_letter", 2),
++            ("c", "lab_result", 3),
++            ("e", "outpatient_note", 1),
++            ("f", None, 1),
+         ]
+     )
+ 
+     assert names == {
+         "a": "진료의뢰서 1",
+         "b": "진료의뢰서 2",
+-        "c": "검사결과지(08-14)",
+-        "d": "검사결과지(08-20)",
+-        "e": "외래기록",
+-        "f": "문서 6",
++        "c": "검사결과지 3",
++        "e": "외래기록 1",
++        "f": "문서 1",
+     }
+     cited = {"kind": "page", "documentId": "b", "page": 1}
+     assert copy_render.citation_label(cited, names) == "진료의뢰서 2 p.1"
++
++
++def test_the_section_note_has_no_symbol() -> None:
++    """12-22 PO: 절 아래 고정 문구는 문장만 쓴다(기호 ※ 없음)"""
++    sections = _sections()
++    next(s for s in sections if s["sectionId"] == "referral")["note"] = {
++        "ko": "합성 고정 문구입니다."
++    }
++
++    text, _ = copy_render.render(LINES, sections, NAMES, KINDS)
++
++    assert "1. 의뢰 사유\n합성 고정 문구입니다.\n" in text and "※" not in text
+diff --git a/tests/mediup/test_review_api.py b/tests/mediup/test_review_api.py
+index 13bb34b34..925d4ce18 100644
+--- a/tests/mediup/test_review_api.py
++++ b/tests/mediup/test_review_api.py
+@@ -352,7 +352,7 @@ async def test_approval_freezes_the_copy_text_and_header(
+     assert draft is not None and draft.state == "approved"
+ 
+ 
+-async def test_unverified_items_carry_the_mark_before_the_source(
++async def test_unverified_items_carry_the_mark_without_the_source(
+     client: AsyncClient,
+ ) -> None:
+     case_id = await _ready(client, [record(), record()])
+@@ -370,7 +370,8 @@ async def test_unverified_items_carry_the_mark_before_the_source(
+     line = next(
+         line for line in body["copyText"].split("\n") if needs_check[0]["text"] in line
+     )
+-    assert "[출처 미확인] [" in line
++    # 12-22 PO: 대조하지 못한 줄은 표시만 쓰고 원문 출처를 붙이지 않는다
++    assert line.endswith("[출처 미확인]")
+ 
+ 
+ async def test_the_same_review_revision_is_approved_once_even_when_requests_overlap(
+diff --git a/tests/mediup/test_server_i18n.py b/tests/mediup/test_server_i18n.py
+index a5467da93..192445e8b 100644
+--- a/tests/mediup/test_server_i18n.py
++++ b/tests/mediup/test_server_i18n.py
+@@ -23,7 +23,7 @@
+ 
+ # copy@6 로 그린 승인본 한 벌. 카탈로그의 한국어를 고치면 이 값이 깨진다 —
+ # 그때는 새 렌더러 이름을 만든다(copy_render 머리 docstring)
+-COPY_SHA256 = "5236dc12ffb53c5b6c90a5166cea7706e2bd1e6a8d6d59b3f30844dc86363a3c"
++COPY_SHA256 = "f9d56e11e64fbf8b41b0862e7cefc50b94bbe14db58bcaca352646f32b646ceb"
+ 
+ 
+ @pytest.fixture(autouse=True)
+@@ -52,7 +52,7 @@ def _copy(locale: str = i18n.DEFAULT) -> str:
+         copy_render.source_line(locale),
+     )
+     names = doc_types.document_names(
+-        [("D1", "referral_letter", None), ("D2", "lab_result", None)], locale
++        [("D1", "referral_letter", 1), ("D2", "lab_result", 1)], locale
+     )
+     assert locale != i18n.DEFAULT or names == NAMES
+     text, _ = copy_render.render(lines, _sections(), names, KINDS, locale)
+@@ -70,11 +70,11 @@ def test_the_korean_copy_is_byte_for_byte_the_frozen_format() -> None:
+         "출처 표기: [문서 이름 p.쪽]\n"
+         "\n"
+         "1. 의뢰 사유\n"
+-        "2026-08-21 · 합성의원 · 흉통 평가 [출처 미확인] [진료의뢰서 p.1]\n"
++        "2026-08-21 · 합성의원 · 흉통 평가 [출처 미확인]\n"
+         "\n"
+         "2. 진단 · 과거력 · 수술\n"
+-        "고혈압 [진료의뢰서 p.1, 검사결과지 p.2]\n"
+-        "당뇨 의증 [출처 미확인] [검사결과지]\n"
++        "고혈압 [진료의뢰서 1 p.1, 검사결과지 1 p.2]\n"
++        "당뇨 의증 [출처 미확인]\n"
+         "의료진 메모\n"
+     )
+     assert copy_render.sha256(text) == COPY_SHA256
+@@ -84,7 +84,8 @@ def test_the_copy_can_be_drawn_in_english_from_the_same_catalog() -> None:
+     text = _copy("en")
+ 
+     assert text.startswith("[MediUp outside record summary] Approved copy 1 |")
+-    assert "[Source unverified] [Referral letter p.1]" in text
++    assert "[Source unverified]\n" in text
++    assert "[Referral letter 1 p.1, " in text
+     assert not re.search(r"[가-힣]", text.split("\n")[0].replace("김의료", ""))
+ 
+ 
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal), docs/design/ma-case-summary.md (internal)

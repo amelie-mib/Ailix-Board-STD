@@ -1,0 +1,422 @@
+From 71a5d7165367b00ea2546bdc686b96b9a9438c03 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 02:39:51 +0900
+Subject: [PATCH] =?UTF-8?q?feat(clinician):=20=EC=9B=90=EB=AC=B8=EC=9D=84?=
+ =?UTF-8?q?=20=EB=84=93=EA=B2=8C=20=EB=B3=B4=EA=B3=A0=20=EB=8F=8C=EC=95=84?=
+ =?UTF-8?q?=EC=98=A4=EB=A9=B4=20=EC=9D=BD=EB=8D=98=20=EC=9C=84=EC=B9=98?=
+ =?UTF-8?q?=EB=A5=BC=20=EB=90=98=EC=82=B4=EB=A6=AC=EA=B3=A0=20=ED=8C=8C?=
+ =?UTF-8?q?=EC=9D=BC=20=ED=99=94=EB=A9=B4=EC=97=90=20=EA=B3=A0=EB=A5=B8=20?=
+ =?UTF-8?q?=EB=AA=A9=EC=A0=81=EC=9D=84=20=EB=B3=B4=EC=9D=B8=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+12-22 PO 회신 7, 8번. 검토 · 승인본 · 비교 화면, 08.02.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/routers/clinician_outputs.py b/app/routers/clinician_outputs.py
+index f5c0d8f76..c0d2c0a7e 100644
+--- a/app/routers/clinician_outputs.py
++++ b/app/routers/clinician_outputs.py
+@@ -60,6 +60,7 @@
+     job_view,
+     latest_job,
+     own_job,
++    purpose_of,
+ )
+ from app.services.mediup.outputs.history import (
+     CONTENT_DELETED,
+@@ -453,6 +454,9 @@ async def export_setup(
+         if latest
+         else None
+     )
++    if latest is not None:
++        # 다시 들어와도 고른 목적을 보인다(12-22 PO)
++        body["job"]["purpose"] = await purpose_of(db, found, latest.id)
+     if enter:
+         auth.record(
+             db, found.row, "EVT-CLN-08.02", case=case.public_id, approvalSeq=seq
+@@ -506,6 +510,7 @@ async def create_export(
+             sections=picked,
+             purpose=purpose,
+             format=body.format,
++            jobId=job.id,
+         )
+         try:
+             await db.commit()
+diff --git a/app/services/mediup/outputs/export.py b/app/services/mediup/outputs/export.py
+index 3d5c9750a..59197e39f 100644
+--- a/app/services/mediup/outputs/export.py
++++ b/app/services/mediup/outputs/export.py
+@@ -34,6 +34,26 @@ def job_view(job: ApprovalOutput, seq: int, pages: int | None = None) -> dict[st
+     }
+ 
+ 
++async def purpose_of(db: AsyncSession, found: auth.Found, job_id: str) -> str | None:
++    """이 파일을 만들 때 고른 업무 목적(코드). 만들기 감사 기록에서 읽는다
++
++    목적 글('기타')은 남기지 않으므로 코드만 돌려준다.
++    """
++    detail = await db.scalar(
++        select(AuditEvent.detail)
++        .where(
++            AuditEvent.entity == auth.ENTITY,
++            AuditEvent.entity_id == found.row.subject,
++            AuditEvent.detail["event"].as_string() == "EXPORT_CREATE",
++            AuditEvent.detail["jobId"].as_string() == job_id,
++        )
++        .order_by(AuditEvent.id.desc())
++        .limit(1)
++    )
++    purpose: str | None = (detail or {}).get("purpose")
++    return purpose
++
++
+ async def file_step(
+     db: AsyncSession, found: auth.Found, case: Case, job: ApprovalOutput, seq: int
+ ) -> None:
+diff --git a/app/static/js/clinician/approval.js b/app/static/js/clinician/approval.js
+index 18d2a9cb8..61b344128 100644
+--- a/app/static/js/clinician/approval.js
++++ b/app/static/js/clinician/approval.js
+@@ -15,7 +15,9 @@ import { stateView } from './states.js';
+ import { actionBar, button, h, iconButton, metaText, notice, openDialog, statusBadge, textLink, toolbarButton } from './ui.js';
+ import { stamp as shortStamp } from '../seoul-time.js';
+ import { barLine } from './output.js';
+-import { API, casePath, crumbs, docLabels, named, outlineEntries, patientBar, sidebar, sourceHeading, stamp } from './case-frame.js';
++import {
++    API, casePath, crumbs, docLabels, keepReading, named, outlineEntries, patientBar, scrollToReading, sidebar, sourceHeading, stamp, takeReading,
++} from './case-frame.js';
+ import { steps } from './review.js';
+ 
+ const view = { ref: '', data: null, chosen: new Set(), result: null, failedOnce: false, tab: 'copy', source: null, zoom: 100, sourceClosed: false, reader: pageReader() };
+@@ -92,7 +94,11 @@ async function load() {
+     }
+     view.data = result.data;
+     view.chosen = new Set((result.data.copySections || []).map((s) => s.sectionId));
++    // 04.08 ⑨ 넓게 보기에서 돌아오면 보던 문서 · 쪽과 스크롤 위치를 되돌린다
++    const reading = takeReading();
++    if (reading?.source) view.source = reading.source;
+     draw();
++    if (reading) scrollToReading(view.main, reading);
+     if (view.reopenAsked) {
+         view.reopenAsked = false;
+         if (can().reopen) reopenDialog();
+@@ -499,7 +505,10 @@ function sourceDoc() {
+ function drawSourcePane(foot) {
+     const doc = sourceDoc();
+     const name = docLabels(view.data.documents).get(doc.documentId);
+-    const wide = () => location.assign(casePath(view.ref, `/documents/${encodeURIComponent(doc.documentId)}?page=${view.source.page}&via=source`));
++    const wide = () => {
++        keepReading(view.main, { source: { ...view.source } });
++        location.assign(casePath(view.ref, `/documents/${encodeURIComponent(doc.documentId)}?page=${view.source.page}&via=source`));
++    };
+     view.pane.replaceChildren(h('section', { class: 'cl-pane cl-pane--source', 'aria-labelledby': 'cl-source-title' },
+         h('div', { class: 'cl-pane__head' },
+             sourceHeading(`${name} p.${view.source.page}`, doc.recordDate),
+diff --git a/app/static/js/clinician/case-frame.js b/app/static/js/clinician/case-frame.js
+index abdc6cc85..addda3d1b 100644
+--- a/app/static/js/clinician/case-frame.js
++++ b/app/static/js/clinician/case-frame.js
+@@ -44,6 +44,26 @@ export function docLabels(documents) {
+     return new Map((documents || []).filter((doc) => doc.typeNo).map((doc) => [doc.documentId, docName(doc.documentType, doc.typeNo)]));
+ }
+ 
++/**
++ * 04.08 ⑨ 넓게 보기에서 돌아왔을 때 읽던 곳. 이 화면의 뒤로 가기 기록에만 적는다(브라우저 저장소를 쓰지 않음).
++ * spot 은 화면마다 다른 위치(열어 둔 출처 등). 번호만 적고 문서 내용은 적지 않는다.
++ */
++export function keepReading(main, spot) {
++    history.replaceState({ ...history.state, reading: { top: main.querySelector('.cl-summary__scroll')?.scrollTop || 0, ...spot } }, '');
++}
++
++/** 적어 둔 읽던 곳을 한 번만 꺼낸다. 없으면 null */
++export function takeReading() {
++    const { reading, ...rest } = history.state || {};
++    if (!reading) return null;
++    history.replaceState(rest, '');
++    return reading;
++}
++
++export function scrollToReading(main, reading) {
++    main.querySelector('.cl-summary__scroll')?.scrollTo({ top: reading.top, behavior: 'auto' });
++}
++
+ /* ------------------------------------------------------------ ⑰ 환자 고정 줄 */
+ 
+ function strip() {
+diff --git a/app/static/js/clinician/compare.js b/app/static/js/clinician/compare.js
+index 19723fac1..11cf2d21e 100644
+--- a/app/static/js/clinician/compare.js
++++ b/app/static/js/clinician/compare.js
+@@ -18,7 +18,9 @@ import { confirmPatientFirst, handleAuthFailure } from './session.js';
+ import { stateView } from './states.js';
+ import { actionBar, button, h, iconButton, metaText, notice, selectableRow, selectRow, setCurrentSource, sourceLink, statusBadge, toolbarButton } from './ui.js';
+ import { stamp as shortStamp } from '../seoul-time.js';
+-import { API, casePath, crumbs, docLabels, named, outlineEntries, patientBar, sidebar, sourceHeading } from './case-frame.js';
++import {
++    API, casePath, crumbs, docLabels, keepReading, named, outlineEntries, patientBar, scrollToReading, sidebar, sourceHeading, takeReading,
++} from './case-frame.js';
+ import { barText } from './output.js';
+ 
+ const view = { ref: '', data: null, busy: false, current: null, picked: null, reader: pageReader(), zoom: 100, chipOf: new Map() };
+@@ -70,7 +72,20 @@ async function load(enter) {
+         return;
+     }
+     view.data = result.data;
++    const reading = takeReading();
++    if (reading) view.picked = reading.picked;
+     draw();
++    if (reading) resumeReading(reading);
++}
++
++/** 04.08 ⑨ 넓게 보기에서 돌아오면 고른 줄 · 열어 둔 출처 · 스크롤 위치를 되돌린다 */
++function resumeReading(reading) {
++    const [citation, node] = [...view.chipOf][reading.at] || [];
++    if (citation) {
++        openSource(citation, node);
++        node.focus({ preventScroll: true });
++    }
++    scrollToReading(view.main, reading);
+ }
+ 
+ /** 한 줄의 이름: 값형은 항목명(날짜), 서술형은 절 이름(글은 값 칸에 있다) */
+@@ -275,7 +290,10 @@ async function openSource(citation, node) {
+         stage.replaceChildren(sheet);
+     };
+     // [넓게 보기] → 04.08(검사결과지는 요약 출처가 아니므로 04.10)
+-    const wide = () => location.assign(casePath(view.ref, `/documents/${encodeURIComponent(citation.documentId)}?page=${view.current.page}&via=source`));
++    const wide = () => {
++        keepReading(view.main, { at: [...view.chipOf.keys()].indexOf(citation), picked: view.picked });
++        location.assign(casePath(view.ref, `/documents/${encodeURIComponent(citation.documentId)}?page=${view.current.page}&via=source`));
++    };
+     const date = doc.recordDate || citation.recordDate;
+     view.pane.replaceChildren(h('section', { class: 'cl-pane cl-pane--source', 'aria-labelledby': 'cl-source-title' },
+         h('div', { class: 'cl-pane__head' },
+diff --git a/app/static/js/clinician/export.js b/app/static/js/clinician/export.js
+index 522c7bfe5..3be5d74ad 100644
+--- a/app/static/js/clinician/export.js
++++ b/app/static/js/clinician/export.js
+@@ -60,6 +60,8 @@ async function load() {
+ function adopt(job) {
+     view.job = job;
+     if (!job) { view.phase = 'form'; return; }
++    // 그 파일을 만들 때 고른 목적. '기타'의 글은 서버에 남지 않아 다시 적는다
++    if (job.purpose && !view.purpose.purpose) view.purpose.purpose = job.purpose;
+     // 다시 들어와도 그 파일에 담은 범위로 미리보기를 보인다(절 하나로 만든 파일을 전체로 보이지 않는다)
+     if (job.sections) view.scope = job.sections.length === 1 && view.data.sections.length > 1 ? job.sections[0] : null;
+     if (job.state === 'pending') {
+diff --git a/app/static/js/clinician/review.js b/app/static/js/clinician/review.js
+index c61dde133..82ff31590 100644
+--- a/app/static/js/clinician/review.js
++++ b/app/static/js/clinician/review.js
+@@ -23,7 +23,9 @@ import {
+     actionBar, button, h, icon, iconButton, metaText, notice, openDialog, selectRow, selectableRow, setBusy,
+     setCurrentSource, sourceLink, statusBadge, toolbarButton,
+ } from './ui.js';
+-import { API, casePath, crumbs, docLabels, named, outlineEntries, patientBar, sidebar, sourceHeading, stamp } from './case-frame.js';
++import {
++    API, casePath, crumbs, docLabels, keepReading, named, outlineEntries, patientBar, scrollToReading, sidebar, sourceHeading, stamp, takeReading,
++} from './case-frame.js';
+ import { drawSourceError, markBroken } from './source-error.js';
+ 
+ // 값형 절은 칸별로 고친다(v2.0 검토 작업본과 같은 칸)
+@@ -119,9 +121,22 @@ async function start() {
+     accept(result.data);
+     view.mode = 'edit';
+     drawEdit();
++    resumeReading();
+     watchReprocess(true);
+ }
+ 
++/** 04.08 ⑨ 넓게 보기에서 돌아오면 스크롤 위치와 열어 둔 출처를 되돌린다 */
++function resumeReading() {
++    const reading = takeReading();
++    if (!reading) return;
++    const source = view.sources[reading.at];
++    if (source) {
++        openSource(source.citation, source.node, { quiet: true });
++        source.node.focus({ preventScroll: true });
++    }
++    scrollToReading(view.main, reading);
++}
++
+ /**
+  * 07.01 편집 중 완료: 같은 문서로 다시 처리하는 중이면 5초마다 상태를 읽고, 끝나면 편집은 그대로 둔 채
+  * '새 결과 도착' 알림만 보인다([새 결과와 비교] → 07.03). 처리 중이 아니면 더 묻지 않는다.
+@@ -1273,7 +1288,13 @@ async function openSource(citation, node, options = {}) {
+         stage.replaceChildren(sheet);
+     };
+     const wide = () => {
+-        const go = () => location.assign(casePath(view.ref, `/documents/${encodeURIComponent(citation.documentId)}?page=${view.current.page}&via=source`));
++        // 저장하거나 버리면서 다시 그려도 같은 줄이라, 누른 때의 출처 순서와 스크롤을 적는다
++        const at = view.sources.findIndex((s) => (view.current.node ? s.node === view.current.node : s.citation === citation));
++        const page = view.current.page;
++        const go = () => {
++            keepReading(view.main, { at });
++            location.assign(casePath(view.ref, `/documents/${encodeURIComponent(citation.documentId)}?page=${page}&via=source`));
++        };
+         confirmLeave('move', go, { dest: t('clinician.documents.title'), onConflict: () => drawEdit() });
+     };
+     const date = doc.recordDate || citation.recordDate;
+diff --git a/app/static/js/clinician/summary.js b/app/static/js/clinician/summary.js
+index 94a067268..97594914a 100644
+--- a/app/static/js/clinician/summary.js
++++ b/app/static/js/clinician/summary.js
+@@ -24,8 +24,8 @@ import {
+     sourceLink, statusBadge, textLink, toolbarButton,
+ } from './ui.js';
+ import {
+-    API, casePath, caseBar, crumbs, docLabels, named, openProcessing, patientBar, reprocessNote, sectionCrumb,
+-    sidebar, sourceHeading, stamp, startReprocess, viewPath,
++    API, casePath, caseBar, crumbs, docLabels, keepReading, named, openProcessing, patientBar, reprocessNote, scrollToReading, sectionCrumb,
++    sidebar, sourceHeading, stamp, startReprocess, takeReading, viewPath,
+ } from './case-frame.js';
+ 
+ const POLL_MS = 5000;
+@@ -1029,15 +1029,14 @@ function drawReady(data) {
+ 
+ /** 04.08 ⑨ 넓게 보기에서 돌아오면 스크롤 위치와 원문 칸을 되돌린다 */
+ function resumeReading() {
+-    const { reading, ...rest } = history.state || {};
++    const reading = takeReading();
+     if (!reading) return;
+-    history.replaceState(rest, '');
+     const source = view.sources[reading.at];
+     if (source) {
+         openSource(source.citation, source.node);
+         if (!isNarrow()) source.node.focus({ preventScroll: true });
+     }
+-    view.main.querySelector('.cl-summary__scroll')?.scrollTo({ top: reading.top, behavior: 'auto' });
++    scrollToReading(view.main, reading);
+ }
+ 
+ /** ⑩ 질문 입력줄. 질문 화면(05.01, 묶음 8)으로 옮겨 간다. 질문 글은 주소에 싣지 않는다 */
+@@ -1409,9 +1408,7 @@ async function openSource(citation, node, options = {}) {
+         fit, zoomOut, zoomText, zoomIn);
+ 
+     const wide = () => {
+-        // 04.08 ⑨ 돌아왔을 때 읽던 곳. 이 뒤로 가기 기록에만 적는다
+-        const scroller = view.main.querySelector('.cl-summary__scroll');
+-        history.replaceState({ ...history.state, reading: { top: scroller?.scrollTop || 0, at: view.sources.findIndex((s) => s.node === node) } }, '');
++        keepReading(view.main, { at: view.sources.findIndex((s) => s.node === node) });
+         location.assign(casePath(view.ref, `/documents/${encodeURIComponent(citation.documentId)}?page=${view.current.page}&via=source&from=summary`));
+     };
+     if (overlay) {
+diff --git a/tests/clinician/test_outputs.py b/tests/clinician/test_outputs.py
+index 3c14deb7d..e7b0e1252 100644
+--- a/tests/clinician/test_outputs.py
++++ b/tests/clinician/test_outputs.py
+@@ -331,6 +331,9 @@ async def test_export_job_is_idempotent_and_downloads_pdf(
+     assert job["jobId"] == request_id and job["state"] in ("pending", "ready")
+     assert len(await events(db_session, "EVT-CLN-08.02")) == before
+     assert len(await events(db_session, "EXPORT_CREATE")) == 1
++    # 12-22 PO: 다시 들어와도 그 파일을 만들 때 고른 목적을 보인다
++    entered = await client.get(f"{CASES}/{case}/approval/1/export", headers=h)
++    assert entered.json()["job"]["purpose"] == "CARE"
+     job = await client.get(f"{CASES}/{case}/approval/1/exports/{request_id}", headers=h)
+     assert job.status_code == 200, job.text
+     view = job.json()
+diff --git a/tests/e2e/test_clinician_bundle6.py b/tests/e2e/test_clinician_bundle6.py
+index a45139b72..9895d875a 100644
+--- a/tests/e2e/test_clinician_bundle6.py
++++ b/tests/e2e/test_clinician_bundle6.py
+@@ -388,6 +388,35 @@ def test_0603_review_draft_layout(page: Page) -> None:
+     )
+ 
+ 
++TOP = "document.querySelector('.cl-summary__scroll').scrollTop"
++
++
++@pytest.mark.parametrize("edited", [False, True])
++def test_0603_wide_view_returns_to_the_reading_place(page: Page, edited: bool) -> None:
++    """12-22 PO: 원문을 넓게 보고 돌아오면 읽던 위치와 열어 둔 출처가 그대로다.
++    저장하지 않은 확인 표시가 있어 저장하고 옮길 때도 같다"""
++    page.set_viewport_size({"width": 1440, "height": 560})
++    open_review(page)
++    link = page.locator(".cl-review__row .source-link").last
++    link.scroll_into_view_if_needed()
++    link.click()
++    pane = page.locator("#source-pane")
++    expect(pane.locator(".cl-source__image")).to_be_visible()
++    if edited:
++        page.locator(".cl-review__row input[type='checkbox']").last.click()
++    before = page.evaluate(TOP)
++    assert before > 0
++    pane.get_by_role("button", name="넓게 보기").click()
++    if edited:
++        page.locator(".dialog .button--primary").click()
++    page.wait_for_url("**/documents/**")
++    page.get_by_role("button", name="읽던 곳으로 돌아가기").click()
++    page.wait_for_url("**/review")
++    expect(pane.locator(".cl-source__image")).to_be_visible()
++    expect(link).to_be_focused()
++    assert abs(page.evaluate(TOP) - before) <= 2
++
++
+ def test_0603_changing_page_releases_prior_image(page: Page) -> None:
+     page.add_init_script("""
+         window.revoked = [];
+@@ -1197,6 +1226,20 @@ def handle(route: Route) -> None:
+     preview = page.locator("#copy-preview")
+     expect(preview.get_by_role("tab")).to_have_count(0)
+     expect(preview.locator(".cl-source__image")).to_be_visible()
++    # 12-22 PO: 넓게 보고 돌아오면 보던 쪽과 스크롤 위치가 그대로다
++    page.set_viewport_size({"width": 1440, "height": 480})
++    page.evaluate("document.querySelector('.cl-summary__scroll').scrollTop = 60")
++    before = page.evaluate(TOP)
++    title = preview.locator(".cl-pane__title")
++    preview.get_by_role("button", name="다음 쪽").click()
++    expect(title).to_contain_text("p.2")
++    shown = title.inner_text()
++    preview.get_by_role("button", name="넓게 보기").click()
++    page.wait_for_url("**/documents/**")
++    page.get_by_role("button", name="읽던 곳으로 돌아가기").click()
++    page.wait_for_url(re.compile(r"/approvals"))
++    expect(title).to_have_text(shown)
++    assert before > 0 and abs(page.evaluate(TOP) - before) <= 2
+ 
+ 
+ def test_dialog_escape_after_failed_approval(page: Page) -> None:
+diff --git a/tests/e2e/test_clinician_bundle7.py b/tests/e2e/test_clinician_bundle7.py
+index 037bf8f5c..d5cbf7960 100644
+--- a/tests/e2e/test_clinician_bundle7.py
++++ b/tests/e2e/test_clinician_bundle7.py
+@@ -453,11 +453,13 @@ def preview(route: Route) -> None:
+         state["job"]["sections"][0]
+     )
+     assert asked[-1] == state["job"]["sections"]
+-    state["job"]["state"] = "failed"
++    # 12-22 PO: 다시 들어와도 고른 목적을 보인다
++    state["job"].update(state="failed", purpose="CARE")
+     page.reload()
+     expect(page.locator(".notice--error .notice__title")).to_have_text(
+         "파일을 만들지 못했습니다"
+     )
++    expect(page.locator("select.cl-out__select").last).to_have_value("CARE")
+     expect(page.locator(".action-bar .button--primary")).to_have_text("다시 시도")
+     state["job"].update(
+         state="expired",
+@@ -879,6 +881,18 @@ def compare(route: Route) -> None:
+     expect(pane.locator(".cl-pane__title")).to_have_text("요약 제외 문서 1 p.5")
+     rows.nth(1).locator(".source-link").nth(1).click()
+     expect(pane.locator(".cl-pane__title")).to_have_text("요약 제외 문서 1 p.4")
++    # 12-22 PO: 넓게 보고 돌아오면 고른 줄과 열어 둔 출처가 그대로다
++    page.set_viewport_size({"width": 1440, "height": 480})
++    top = "document.querySelector('.cl-summary__scroll').scrollTop"
++    rows.nth(1).locator(".source-link").nth(1).scroll_into_view_if_needed()
++    before = page.evaluate(top)
++    pane.get_by_role("button", name="넓게 보기").click()
++    page.wait_for_url("**/documents/**")
++    page.go_back()
++    page.wait_for_url("**/compare")
++    expect(pane.locator(".cl-pane__title")).to_have_text("요약 제외 문서 1 p.4")
++    expect(rows.nth(1)).to_have_attribute("aria-selected", "true")
++    assert before > 0 and abs(page.evaluate(top) - before) <= 2
+     pane.get_by_role("button", name="원문 닫기").click()
+     expect(pane).to_be_hidden()
+ 
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)

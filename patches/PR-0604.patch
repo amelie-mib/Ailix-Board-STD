@@ -1,0 +1,146 @@
+From 3f41c31215ddb9d9d0a79b6148c6f39b4a2fc029 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 23:24:48 +0900
+Subject: [PATCH] =?UTF-8?q?fix(clinician):=20=EC=82=AD=EC=A0=9C=20?=
+ =?UTF-8?q?=EC=9A=94=EC=B2=AD=20=EC=82=AC=EC=9C=A0=EB=A5=BC=20=EB=8C=80?=
+ =?UTF-8?q?=EC=A1=B0=20=EC=83=81=ED=83=9C=EA=B0=80=20=EC=95=84=EB=8B=88?=
+ =?UTF-8?q?=EB=9D=BC=20=EB=93=A4=EC=96=B4=EC=98=A8=20=EA=B2=BD=EB=A1=9C?=
+ =?UTF-8?q?=EB=A1=9C=20=EC=A0=95=ED=95=9C=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+03.05 는 대조 상태가 blocked 이면 환자 혼입(WRONG_PATIENT · PATIENT_MISMATCH)으로
+보냈다. 문서가 모두 처리 실패해도 대조 상태가 blocked 라, 처리 실패 화면이나 목록
+메뉴에서 들어온 재접수 · 삭제 요청도 ADM 03.08 에 '환자 혼입'으로 남았다.
+03.04 [재접수]가 from=mismatch 를 붙이고, 03.05 는 그 표시가 있을 때만 환자 혼입,
+그 밖은 잘못 올린 접수(WRONG_UPLOAD · DOCUMENTS_CHANGED)로 보낸다(12-22 PO).
+사유 선택 칸은 만들지 않는다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/static/js/clinician/patient.js b/app/static/js/clinician/patient.js
+index b0f89bed1..9f71934bc 100644
+--- a/app/static/js/clinician/patient.js
++++ b/app/static/js/clinician/patient.js
+@@ -360,7 +360,7 @@ function drawReason() {
+     toggle.setAttribute('aria-controls', 'files-pane');
+     const reintake = button({
+         variant: 'secondary', size: 'sm', label: t('clinician.reason.reintake'), disabled: view.limited,
+-        onClick: () => location.assign(withLang(`/mediup/cases/${encodeURIComponent(view.ref)}/delete?mode=reintake`)),
++        onClick: () => location.assign(withLang(`/mediup/cases/${encodeURIComponent(view.ref)}/delete?mode=reintake&from=mismatch`)),
+     });
+     const home = view.staff ? '/mediup/intake' : '/mediup/cases';
+     const limitNote = view.limited ? [h('p', { class: 'cl-patient__note cl-patient__note--end' }, t('clinician.reason.no_new'))] : [];
+diff --git a/app/static/js/clinician/remove.js b/app/static/js/clinician/remove.js
+index 24e153dc3..9751452f3 100644
+--- a/app/static/js/clinician/remove.js
++++ b/app/static/js/clinician/remove.js
+@@ -1,5 +1,6 @@
+ /**
+  * 03.05 접수 건 삭제 · 재접수. 주소의 mode 로 모드를 고른다(/mediup/cases/{ref}/delete[?mode=reintake]).
++ * from=mismatch 는 03.04 에서 들어온 것: 삭제 사유 WRONG_PATIENT, 재접수 사유 PATIENT_MISMATCH.
+  * 문서 표는 파일 · 쪽 수 · 처리 결과만 싣는다(03.03 의 이름 · 생년월일 열은 쓰지 않음).
+  *
+  * 서버: GET /api/v1/clinician/cases/{ref}/removal,
+@@ -37,6 +38,8 @@ export function mount(panel) {
+     const page = JSON.parse(document.getElementById('cl-page')?.textContent || '{}');
+     view.ref = page.caseRef;
+     view.reintake = new URLSearchParams(location.search).get('mode') === 'reintake';
++    // 03.04 환자 혼입 차단에서 들어왔는지. 사유는 대조 상태가 아니라 들어온 경로로 정한다(12-22 PO)
++    view.mismatch = new URLSearchParams(location.search).get('from') === 'mismatch';
+     view.root = h('div', { class: 'cl-remove' });
+     panel.replaceChildren(view.root);
+     if (!view.ref) { location.replace(withLang('/mediup/unavailable')); return; }
+@@ -94,7 +97,7 @@ function reintakeHref() {
+     const d = view.data;
+     const params = new URLSearchParams({
+         replaces: d.caseRef,
+-        reason: d.identity === 'blocked' ? 'PATIENT_MISMATCH' : 'DOCUMENTS_CHANGED',
++        reason: view.mismatch ? 'PATIENT_MISMATCH' : 'DOCUMENTS_CHANGED',
+         replacesNo: no(d.displayNo),
+     });
+     if (view.reintake && view.choice === 'delete') params.set('deleteReplaced', '1');
+@@ -175,8 +178,9 @@ function confirmSchedule() {
+ }
+ 
+ function reasonCode() {
+-    // 03.05 에는 사유 선택이 없다. 혼입 차단 건은 다른 환자, 그 밖은 잘못 올림
+-    return view.data.identity === 'blocked' ? 'WRONG_PATIENT' : 'WRONG_UPLOAD';
++    // 03.05 에는 사유 선택이 없다. 03.04 환자 혼입 차단에서 들어오면 환자 혼입, 그 밖은
++    // 잘못 올린 접수. 처리가 모두 실패해도 대조 상태는 blocked 라 상태로 고르지 않는다
++    return view.mismatch ? 'WRONG_PATIENT' : 'WRONG_UPLOAD';
+ }
+ 
+ function confirmDelete() {
+diff --git a/tests/e2e/test_clinician_bundle3.py b/tests/e2e/test_clinician_bundle3.py
+index 33061e1bb..6d17b7151 100644
+--- a/tests/e2e/test_clinician_bundle3.py
++++ b/tests/e2e/test_clinician_bundle3.py
+@@ -957,7 +957,7 @@ def test_mismatch_screen_blocks_and_lists_files(page: Page) -> None:
+     expect(toggle).to_be_focused()
+     expect(page.get_by_role("button", name="환자 확인")).to_have_count(0)
+     page.get_by_role("button", name="새 접수번호로 재접수").click()
+-    page.wait_for_url("**/delete?mode=reintake**")
++    page.wait_for_url("**/delete?mode=reintake&from=mismatch**")
+     expect(page.locator(".cl-remove__title")).to_contain_text("재접수")
+     expect(page.locator(".cl-remove__group")).to_contain_text(
+         "환자 정보가 달라 재접수하는 경우에는 '기존 접수 삭제 요청'을 권장합니다."
+@@ -971,6 +971,54 @@ def test_mismatch_screen_blocks_and_lists_files(page: Page) -> None:
+         "button", name="새 접수번호로 재접수"
+     ).click()
+     page.wait_for_url("**/mediup/cases/new?**deleteReplaced=1**")
++    # 03.04 에서 들어온 재접수 · 삭제 요청은 환자 혼입(WRONG_PATIENT, 12-22 PO)
++    assert "reason=PATIENT_MISMATCH" in page.url
++
++
++def _sent_reason(page: Page, path: str) -> str:
++    """03.05 [삭제 요청]이 보낸 사유 코드. 요청은 서버로 보내지 않는다"""
++    sent: list[str] = []
++
++    def capture(route: Route) -> None:
++        sent.append(route.request.post_data_json["reasonCode"])
++        route.fulfill(status=201, json={"caseRef": "x", "status": "deletion_requested"})
++
++    page.route(re.compile(r".*/deletion-request$"), capture)
++    page.goto(f"{base(page)}{path}")
++    page.get_by_role("button", name="삭제 요청").click()
++    page.get_by_role("dialog").get_by_role("button", name="삭제 요청").click()
++    page.wait_for_url(re.compile(r".*/mediup/cases(\?.*)?$"))
++    assert len(sent) == 1
++    return sent[0]
++
++
++def test_0305_deletion_reason_follows_the_entry_path(page: Page) -> None:
++    """12-22 PO: 사유 선택 없이 들어온 경로로 정한다. 03.04 환자 혼입 차단에서
++    들어오면 WRONG_PATIENT(환자 혼입), 그 밖은 WRONG_UPLOAD(잘못 올린 접수).
++    혼입 차단 상태인 건이라도 목록 메뉴처럼 다른 경로로 들어오면 잘못 올린 접수다"""
++    sign_in(page, "doc01")
++    ref = rows(page).filter(has_text="재접수 필요").first.get_attribute("data-case-ref")
++    assert ref
++    assert _sent_reason(page, f"/mediup/cases/{ref}/delete") == "WRONG_UPLOAD"
++    assert (
++        _sent_reason(page, f"/mediup/cases/{ref}/delete?from=mismatch")
++        == "WRONG_PATIENT"
++    )
++
++
++def test_0305_reintake_reason_outside_0304_is_wrong_upload(page: Page) -> None:
++    """12-22 PO: 03.04 밖(처리 실패 · 목록 메뉴)의 재접수는 혼입이 아니라 잘못 올린
++    접수(DOCUMENTS_CHANGED → 삭제 사유 WRONG_UPLOAD)"""
++    sign_in(page, "doc01")
++    ref = rows(page).filter(has_text="재접수 필요").first.get_attribute("data-case-ref")
++    page.goto(f"{base(page)}/mediup/cases/{ref}/delete?mode=reintake")
++    page.locator("#cl-remove-delete").check()
++    page.get_by_role("button", name="새 접수번호로 재접수").click()
++    page.get_by_role("dialog").get_by_role(
++        "button", name="새 접수번호로 재접수"
++    ).click()
++    page.wait_for_url("**/mediup/cases/new?**deleteReplaced=1**")
++    assert "reason=DOCUMENTS_CHANGED" in page.url
+ 
+ 
+ def test_not_the_owner_sees_no_delete_choice(page: Page) -> None:
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)

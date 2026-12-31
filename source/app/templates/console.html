@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+{#- 운영콘솔 v2.1.0 껍데기 (docs/design/ma-console-v210.md)
+    00.01 · 00.02 · 로그인 · 권한 없음은 서버가 그린다. 자료가 있는 화면은 JS 가 API 로 채운다. -#}
+{%- set q = lang_query -%}
+{%- set crumb_labels = {'overview': t('console.menu.overview'), 'alert': t('console.alert.title'), 'usage': t('console.usage.title'), 'accounts': t('console.menu.accounts'), 'list': t('console.accounts.title'), 'new': t('console.new.title'), 'edit': t('console.edit.title'), 'roles': t('console.roles.title'), 'stop': t('console.stop.title'), 'reassign': t('console.reassign.title'), 'settings': t('console.menu.settings'), 'intake': t('console.intake.title'), 'folders': t('console.folders.title'), 'applied': t('console.settings.title'), 'access': t('console.scope.title'), 'review': t('console.review.title'), 'channels': t('console.channels.title'), 'session': t('console.session.title'), 'apply': t('console.apply.title'), 'confirm': t('console.apply.confirm_title'), 'done': t('console.apply.done_title'), 'retention': t('console.retention.title'), 'retention_edit': t('console.retention.edit_title'), 'deletions': t('console.deletions.title'), 'deletion': t('console.deletion.title'), 'conflict': t('console.conflict.title'), 'history': t('console.history.title'), 'jobs': t('console.menu.jobs'), 'job_list': t('console.jobs.title'), 'job_failure': t('console.job.title'), 'reprocess': t('console.reprocess.title'), 'queue': t('console.queue.title'), 'errors': t('console.errors.title'), 'health': t('console.menu.health'), 'health_status': t('console.health.title'), 'alert_rules': t('console.alert_rules.title'), 'health_detail': t('console.health.detail_title'), 'license': t('console.license.title'), 'system': t('console.menu.system'), 'backups': t('console.backups.title'), 'backup_policy': t('console.backup_policy.title'), 'restore': t('console.restore.title'), 'update': t('console.update.title'), 'update_apply': t('console.update_apply.title'), 'setup': t('console.setup.title'), 'operation': t('console.operation.title'), 'audit': t('console.menu.audit'), 'audit_list': t('console.audit.title'), 'audit_export': t('console.audit.export_title'), 'audit_file': t('console.audit.file_title'), 'support': t('console.menu.support'), 'incidents': t('console.incidents.title'), 'bundle': t('console.bundle.title'), 'notices': t('console.notices.title'), 'vendor': t('console.vendor.title')} -%}
+{%- set menu_labels = {
+    'overview': t('console.menu.overview'), 'accounts': t('console.menu.accounts'),
+    'settings': t('console.menu.settings'), 'jobs': t('console.menu.jobs'),
+    'health': t('console.menu.health'), 'audit': t('console.menu.audit'),
+    'system': t('console.menu.system'), 'support': t('console.menu.support')} -%}
+{#- 선 아이콘. static/js/console/ui.js 의 ICONS 와 같은 모양. 글자와 함께만 쓰고 읽기 프로그램에는 숨긴다 -#}
+{%- set ICONS = {
+    'info': '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+    'warning': '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+    'alert': '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+    'gear': '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+    'file': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8M16 13H8M16 17H8"/>',
+    'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+    'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+    'logout': '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>'} -%}
+{%- macro icon(name) -%}<svg class="cs-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{ ICONS[name] | safe }}</svg>{%- endmacro -%}
+<html lang="{{ lang }}" data-brand="{{ brand.key }}" style="{{ brand.css_variables }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ t('console.title') }}</title>
+    <link rel="icon" type="image/x-icon" sizes="32x32" href="/favicon.ico?b={{ brand.key }}">
+    <link rel="stylesheet" href="/static/css/tokens.css?v={{ asset_version }}">
+    <link rel="stylesheet" href="/static/fonts/noto-sans-kr/noto-sans-kr.css?v={{ asset_version }}">
+    <link rel="stylesheet" href="/static/css/console.css?v={{ asset_version }}">
+</head>
+<body class="cs" data-screen="{{ screen }}" data-lang-query="{{ q }}" data-closed="{{ closed }}"{% if extra.policy_failed %} data-policy-failed="true"{% endif %}>
+    <script type="application/json" id="i18n">{{ catalog | tojson }}</script>
+    <header class="cs-appbar">
+        <a class="cs-appbar__product" href="/console{{ q }}">MediUp</a>
+        {% if hospital %}<span class="cs-appbar__org">{{ hospital }}</span>{% endif %}
+        {% if user %}
+        <span class="cs-appbar__area">{{ icon('gear') }}{{ t('console.appbar.console') }}</span>
+        {% endif %}
+        <div class="cs-appbar__right">
+            {% if user %}
+            <div class="cs-account">
+                <button type="button" class="cs-appbar__user" id="console-user" aria-haspopup="dialog" aria-expanded="false" aria-controls="console-account">
+                    <span class="cs-appbar__name">{{ user.name }}</span>
+                    {% if user.roles %}<span class="cs-appbar__sep" aria-hidden="true"></span><span class="cs-appbar__role">{{ t(user.roles[0]) }}</span>{% endif %}
+                    {{ icon('chevron-down') }}
+                </button>
+                <section class="cs-account__panel" id="console-account" role="dialog" aria-modal="false" aria-labelledby="console-account-title" hidden>
+                    <h2 class="cs-account__title" id="console-account-title">{{ t('console.account.title') }}</h2>
+                    <div class="cs-account__body" id="console-account-body" aria-busy="true">
+                        <p class="cs-state">{{ t('console.state.loading') }}</p>
+                    </div>
+                    <div class="cs-account__actions">
+                        <button type="button" class="cs-btn cs-btn--secondary cs-btn--sm" data-action="close-account">{{ t('console.common.close') }}</button>
+                    </div>
+                </section>
+            </div>
+            <button type="button" class="cs-btn cs-btn--ghost cs-btn--sm cs-appbar__logout" data-action="logout">{{ icon('logout') }}{{ t('console.logout') }}</button>
+            {% elif extra.name %}
+            <span class="cs-appbar__who">
+                <span class="cs-appbar__name">{{ extra.name }}</span>
+                {% if extra.service %}<span class="cs-appbar__sep" aria-hidden="true"></span><span class="cs-appbar__role">{{ extra.service }}</span>{% endif %}
+            </span>
+            <button type="button" class="cs-btn cs-btn--ghost cs-btn--sm cs-appbar__logout" data-action="logout">{{ icon('logout') }}{{ t('console.logout') }}</button>
+            {% endif %}
+        </div>
+    </header>
+
+    {% if crumbs or screen in ('denied', 'enter') %}
+    <nav class="cs-crumbs" aria-label="{{ t('console.crumbs.label') }}">
+        <ol>
+            {% if screen == 'denied' %}
+            <li aria-current="page">{{ t('console.denied.title') }}</li>
+            {% elif screen == 'enter' %}
+            <li aria-current="page">{{ t('console.enter.title') }}</li>
+            {% elif crumbs[0] in ('overview', 'accounts', 'settings', 'jobs', 'health', 'audit', 'support', 'system') and screen != 'pending' %}
+            {#- 첫 칸은 이 역할의 '계정과 권한' 첫 화면(보안담당자는 02.04), 둘째 칸 '계정과 접근 권한'은 02.01 -#}
+            {%- set crumb_hrefs = {'overview': '/console/overview', 'accounts': (menu | selectattr('key', 'equalto', 'accounts') | map(attribute='href') | first) or '/console/accounts', 'list': '/console/accounts', 'settings': '/console/settings', 'review': '/console/settings/review', 'apply': '/console/apply', 'retention': '/console/retention', 'deletions': '/console/deletions', 'jobs': (menu | selectattr('key', 'equalto', 'jobs') | map(attribute='href') | first) or '/console/jobs', 'job_list': '/console/jobs', 'job_failure': extra.job_href or '/console/jobs', 'health': (menu | selectattr('key', 'equalto', 'health') | map(attribute='href') | first) or '/console/health', 'health_status': '/console/health', 'audit': '/console/audit', 'audit_list': '/console/audit', 'support': (menu | selectattr('key', 'equalto', 'support') | map(attribute='href') | first) or '/console/support', 'incidents': '/console/support', 'system': (menu | selectattr('key', 'equalto', 'system') | map(attribute='href') | first) or '/console/system/backups', 'backups': '/console/system/backups', 'update': '/console/system/update'} -%}
+            {% for key in crumbs %}
+            {% if loop.last %}
+            <li aria-current="page">{{ crumb_labels[key] }}</li>
+            {% elif (key == 'incidents' and crumb_hrefs['support'] != '/console/support') or key == 'update_apply' or crumb_hrefs.get(key) in closed.split() %}
+            {#- 이 계정이 열 수 없는 화면은 글자만. 07.02 를 연 정책관리자(승인자) 등 -#}
+            {#- 07.04 는 검증한 패키지를 골라야 열린다. 07.07 ~ 07.09 의 가운데 칸은 글자만 -#}
+            {#- 08.01 을 열 수 없는 역할(보안담당자)에게는 글자만 -#}
+            <li>{{ crumb_labels[key] }}</li>
+            {% else %}
+            <li><a href="{{ crumb_hrefs[key] }}{{ q }}">{{ crumb_labels[key] }}</a></li>
+            {% endif %}
+            {% endfor %}
+            {% else %}
+            <li aria-current="page">{{ menu_labels.get(crumbs[0], menu_labels['accounts']) }}</li>
+            {% endif %}
+        </ol>
+    </nav>
+    {% endif %}
+
+    <div class="cs-layout{% if menu %} cs-layout--menu{% endif %}">
+        {% if menu %}
+        <nav class="cs-menu" id="console-menu" aria-label="{{ t('console.menu.label') }}">
+            <p class="cs-menu__group">{{ t('console.menu.group') }}</p>
+            <ul class="cs-menu__list">
+                {% for item in menu %}
+                <li><a class="cs-menu__item" href="{{ item.href }}{{ q }}"{% if item.key == active %} aria-current="page"{% endif %}>{{ icon('file') }}{{ menu_labels[item.key] }}</a></li>
+                {% endfor %}
+            </ul>
+        </nav>
+        {% endif %}
+
+        <main class="cs-main" id="console-main">
+            {% if screen == 'login' %}
+            <section class="cs-login" aria-labelledby="console-title">
+                <h1 class="cs-title" id="console-title">{{ t('console.login.title') }}</h1>
+                <p class="cs-notice cs-notice--warning" id="console-login-expired" role="status" hidden>{{ t('console.login.expired') }}</p>
+                <form class="cs-form" id="console-login" novalidate>
+                    <label class="cs-field">
+                        <span class="cs-field__label">{{ t('console.login.id') }}</span>
+                        <input class="cs-input" name="loginId" autocomplete="username" required maxlength="64" spellcheck="false">
+                    </label>
+                    <label class="cs-field">
+                        <span class="cs-field__label">{{ t('console.login.password') }}</span>
+                        <input class="cs-input" name="password" type="password" autocomplete="current-password" required maxlength="128">
+                    </label>
+                    <p class="cs-error" id="console-login-error" role="alert" hidden></p>
+                    <div class="cs-actions cs-actions--end">
+                        <button type="submit" class="cs-btn cs-btn--primary cs-btn--md">{{ t('console.login.submit') }}</button>
+                    </div>
+                </form>
+            </section>
+
+            {% elif screen == 'denied' %}
+            <section class="cs-page cs-page--narrow" aria-labelledby="console-title">
+                <h1 class="cs-title" id="console-title">{{ t('console.denied.title') }}</h1>
+                <p class="cs-subtitle">{{ t('console.denied.subtitle') }}</p>
+                <div class="cs-banner cs-banner--warning" role="status">
+                    <p class="cs-banner__title">{{ icon('warning') }}{{ t('console.denied.banner_title') }}</p>
+                    <p class="cs-banner__body">{% if extra.policy_failed %}{{ t('console.denied.policy_failed') }}{% elif extra.inactive %}{{ t('console.denied.inactive') }}{% else %}{{ t('console.denied.banner_body') }}{% endif %}</p>
+                </div>
+                <div class="cs-tiles">
+                    <div class="cs-tile">
+                        <p class="cs-tile__label">{{ t('console.denied.tile_account') }}</p>
+                        <p class="cs-tile__value">{{ extra.name or '–' }}</p>
+                        <p class="cs-tile__note">{{ t('console.denied.tile_account_note') }}</p>
+                    </div>
+                    <div class="cs-tile">
+                        <p class="cs-tile__label">{{ t('console.denied.tile_hospital') }}</p>
+                        <p class="cs-tile__value">{{ hospital or '–' }}</p>
+                        <p class="cs-tile__note">{{ t('console.denied.tile_hospital_note') }}</p>
+                    </div>
+                    <div class="cs-tile">
+                        <p class="cs-tile__label">{{ t('console.denied.tile_access') }}</p>
+                        <p class="cs-tile__value">{{ t('console.denied.tile_access_value') }}</p>
+                        <p class="cs-tile__note">{{ t('console.denied.tile_access_note') }}</p>
+                    </div>
+                </div>
+                <h2 class="cs-section-title" id="console-next">{{ t('console.denied.next') }}</h2>
+                <div class="cs-table-wrap">
+                    <table class="cs-table cs-steps" aria-labelledby="console-next">
+                        <tbody>
+                            <tr>
+                                <th scope="row">{{ t('console.denied.clinical_title') }}</th>
+                                <td>{{ t('console.denied.clinical_note') }}</td>
+                                <td class="cs-table__end">{% if extra.clinical %}<a class="cs-link" href="/mediup/cases{{ q }}">{{ t('console.denied.clinical_open') }}{{ icon('chevron-right') }}</a>{% endif %}</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">{{ t('console.denied.request_title') }}</th>
+                                <td>{{ t('console.denied.request_note') }}</td>
+                                <td></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">{{ t('console.denied.other_title') }}</th>
+                                <td>{{ t('console.denied.other_note') }}</td>
+                                <td></td>
+                            </tr>
+                            {#- ⑦ 겸임 계정 안내. 병원 설정(03.10 ⑤)이 사용 안 함이면 이 안내 대신 운영 전용 계정 안내 #}
+                            <tr id="console-dual">
+                                <th scope="row">{{ t('console.denied.dual_title') }}</th>
+                                <td>{% if extra.dual_enabled %}{{ t('console.denied.dual_body') }}{% else %}{{ t('console.denied.dual_off') }}{% endif %}</td>
+                                <td></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="cs-bar">
+                    <button type="button" class="cs-btn cs-btn--primary cs-btn--md" data-action="switch-account">{{ t('console.denied.other_title') }}</button>
+                </div>
+            </section>
+
+            {% elif screen == 'enter' %}
+            <section class="cs-page cs-page--narrow" aria-labelledby="console-title">
+                <h1 class="cs-title" id="console-title">{{ t('console.enter.title') }}</h1>
+                <p class="cs-subtitle">{{ t('console.enter.subtitle') }}</p>
+                <div class="cs-banner cs-banner--info" role="status">
+                    <p class="cs-banner__title">{{ icon('info') }}{{ t('console.enter.banner_title') }}</p>
+                    <p class="cs-banner__body">{{ t('console.enter.banner_body') }}</p>
+                </div>
+                <div class="cs-tiles">
+                    <div class="cs-tile">
+                        <p class="cs-tile__label">{{ t('console.enter.tile_account') }}</p>
+                        <p class="cs-tile__value">{{ extra.name }}</p>
+                        <p class="cs-tile__note">{{ t('console.enter.roles', roles=extra.roles_text) }}</p>
+                    </div>
+                    <div class="cs-tile">
+                        <p class="cs-tile__label">{{ t('console.enter.tile_path') }}</p>
+                        <p class="cs-tile__value">{{ t('console.enter.path_value') }}</p>
+                        <p class="cs-tile__note">{{ t('console.enter.path_note') }}</p>
+                    </div>
+                    <div class="cs-tile">
+                        <p class="cs-tile__label">{{ t('console.enter.tile_transfer') }}</p>
+                        <p class="cs-tile__value">{{ t('console.enter.transfer_value') }}</p>
+                        <p class="cs-tile__note">{{ t('console.enter.transfer_note') }}</p>
+                    </div>
+                </div>
+                <form class="cs-enter" id="console-enter" novalidate>
+                    <div class="cs-card">
+                    <h2 class="cs-section-title">{{ t('console.enter.section') }}</h2>
+                    <label class="cs-field cs-field--short">
+                        <span class="cs-field__label">{{ t('console.enter.password') }}</span>
+                        <input class="cs-input" name="password" type="password" autocomplete="current-password" placeholder="{{ t('console.enter.placeholder') }}" required maxlength="128" aria-describedby="console-enter-result">
+                    </label>
+                    <p class="cs-error" id="console-enter-result" role="alert" hidden></p>
+                    <div class="cs-actions cs-actions--hidden" id="console-enter-revoked" hidden>
+                        <a class="cs-btn cs-btn--secondary cs-btn--sm" href="/mediup/cases{{ q }}">{{ t('console.enter.continue') }}</a>
+                        <a class="cs-btn cs-btn--ghost cs-btn--sm" href="/console/denied{{ q }}">{{ t('console.enter.help') }}</a>
+                    </div>
+                    </div>
+                    <div class="cs-bar">
+                        <div class="cs-bar__end">
+                            <button type="button" class="cs-btn cs-btn--secondary cs-btn--md" data-action="close-tab">{{ t('console.common.cancel') }}</button>
+                            <button type="submit" class="cs-btn cs-btn--primary cs-btn--md">{{ t('console.enter.submit') }}</button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+
+            {% elif screen == 'forbidden' %}
+            <section class="cs-page" aria-labelledby="console-title">
+                <h1 class="cs-title" id="console-title">{{ t('console.forbidden.title') }}</h1>
+                <div class="cs-banner cs-banner--error" role="status">
+                    <p class="cs-banner__title">{{ icon('alert') }}{{ t('console.forbidden.title') }}</p>
+                    <p class="cs-banner__body">{{ t('console.forbidden.body') }}</p>
+                </div>
+            </section>
+
+            {% elif screen == 'pending' %}
+            <section class="cs-page" aria-labelledby="console-title">
+                <h1 class="cs-title" id="console-title">{{ menu_labels.get(crumbs[0], t('console.pending.title')) if crumbs else t('console.pending.title') }}</h1>
+                <p class="cs-subtitle">{{ t('console.pending.body') }}</p>
+            </section>
+
+            {% else %}
+            {%- set titles = {'overview': ('console.overview.title', 'console.overview.subtitle'), 'alert': ('console.alert.title', 'console.alert.subtitle'), 'usage': ('console.usage.title', 'console.usage.subtitle'), 'accounts': ('console.accounts.title', 'console.accounts.subtitle'), 'account-new': ('console.new.title', 'console.new.subtitle'), 'account-edit': ('console.edit.title', 'console.edit.subtitle'), 'roles': ('console.roles.title', 'console.roles.subtitle'), 'access-stop': ('console.stop.title', 'console.stop.subtitle'), 'reassign': ('console.reassign.title', 'console.reassign.subtitle'), 'intake': ('console.intake.title', 'console.intake.subtitle'), 'folders': ('console.folders.title', 'console.folders.subtitle'), 'settings': ('console.settings.title', 'console.settings.subtitle'), 'settings-access': ('console.scope.title', 'console.scope.subtitle'), 'settings-review': ('console.review.title', 'console.review.subtitle'), 'settings-channels': ('console.channels.title', 'console.channels.subtitle'), 'settings-session': ('console.session.title', 'console.session.subtitle'), 'apply': ('console.apply.title', 'console.apply.subtitle'), 'apply-confirm': ('console.apply.confirm_title', 'console.apply.confirm_subtitle'), 'apply-done': ('console.apply.done_title', 'console.apply.done_subtitle'), 'retention': ('console.retention.title', 'console.retention.subtitle'), 'retention-edit': ('console.retention.edit_title', 'console.retention.edit_subtitle'), 'deletions': ('console.deletions.title', 'console.deletions.subtitle'), 'deletion': ('console.deletion.title', 'console.deletion.subtitle'), 'conflict': ('console.conflict.title', 'console.conflict.subtitle'), 'history': ('console.history.title', 'console.history.subtitle'), 'jobs': ('console.jobs.title', 'console.jobs.subtitle'), 'job': ('console.job.title', 'console.job.subtitle'), 'reprocess': ('console.reprocess.title', 'console.reprocess.subtitle'), 'queue': ('console.queue.title', 'console.queue.subtitle'), 'errors': ('console.errors.title', 'console.errors.subtitle'), 'health': ('console.health.title', 'console.health.subtitle'), 'health-detail': ('console.health.detail_title', 'console.health.detail_subtitle'), 'alert-rules': ('console.alert_rules.title', 'console.alert_rules.subtitle'), 'audit': ('console.audit.title', 'console.audit.subtitle'), 'audit-export': ('console.audit.export_title', 'console.audit.export_subtitle'), 'audit-file': ('console.audit.file_title', 'console.audit.file_subtitle'), 'incidents': ('console.incidents.title', 'console.incidents.subtitle'), 'bundle': ('console.bundle.title', 'console.bundle.subtitle'), 'notices': ('console.notices.title', 'console.notices.subtitle'), 'vendor': ('console.vendor.title', 'console.vendor.subtitle'), 'license': ('console.license.title', 'console.license.banner_title'), 'backups': ('console.backups.title', 'console.backups.subtitle'), 'backup-policy': ('console.backup_policy.title', 'console.backup_policy.banner_title'), 'restore': ('console.restore.title', 'console.restore.banner_title'), 'update': ('console.update.title', 'console.update.banner_title'), 'update-apply': ('console.update_apply.title', 'console.update_apply.banner_title'), 'setup': ('console.setup.title', 'console.setup.banner_title'), 'operation': ('console.operation.title', 'console.operation.subtitle')} -%}
+            <section class="cs-page{% if screen in ('account-new', 'account-edit', 'access-stop') %} cs-page--form{% elif screen in ('intake', 'settings-access', 'settings-review', 'settings-channels', 'settings-session', 'apply', 'apply-confirm', 'apply-done', 'retention', 'retention-edit', 'deletions', 'deletion', 'conflict', 'history', 'alert-rules', 'audit-export', 'audit-file', 'bundle', 'notices', 'vendor', 'license', 'backups', 'backup-policy', 'restore', 'update', 'update-apply', 'setup', 'operation') %} cs-page--settings{% elif screen in ('job', 'reprocess', 'health-detail') %} cs-page--form cs-page--jobs{% elif screen in ('jobs', 'queue', 'errors', 'overview', 'usage', 'health', 'audit', 'incidents') %} cs-page--jobs{% elif screen == 'alert' %} cs-page--form cs-page--jobs{% endif %}{% if screen in ('settings-channels', 'apply', 'apply-confirm', 'apply-done', 'retention-edit', 'conflict', 'alert-rules', 'audit-export', 'audit-file', 'backup-policy', 'restore', 'update-apply', 'operation', 'bundle', 'notices', 'vendor') %} cs-page--w880{% elif screen in ('settings-access', 'settings-review', 'settings-session', 'intake', 'deletion', 'license', 'update') %} cs-page--w960{% endif %}" aria-labelledby="console-title">
+                <h1 class="cs-title" id="console-title">{{ t(titles[screen][0]) }}</h1>
+                <p class="cs-subtitle">{{ t(titles[screen][1]) }}</p>
+                <div id="console-screen" aria-live="polite" aria-busy="true">
+                    <p class="cs-state">{{ t('console.state.loading') }}</p>
+                </div>
+            </section>
+            {% endif %}
+        </main>
+    </div>
+    <div class="cs-toast" id="console-toast" role="status" aria-live="polite" hidden></div>
+    <script type="module" src="/static/js/console/app.js?v={{ asset_version }}"></script>
+</body>
+</html>

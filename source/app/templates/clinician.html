@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}" data-brand="{{ brand.key }}" style="{{ brand.css_variables }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ t(title_key) }}</title>
+    <link rel="icon" type="image/x-icon" sizes="32x32" href="/favicon.ico?b={{ brand.key }}">
+    <link rel="stylesheet" href="/static/css/tokens.css?v={{ asset_version }}">
+    <link rel="stylesheet" href="/static/fonts/noto-sans-kr/noto-sans-kr.css?v={{ asset_version }}">
+    <link rel="stylesheet" href="/static/css/clinician.css?v={{ asset_version }}">
+</head>
+{#- 의료진 서비스 v2.1.0 공통 틀: 헤더(MA/Header) · 경로 줄(MA/Breadcrumb) · 사이드바(MA/Sidebar) · 본문.
+    화면 모듈은 data-screen 으로 고른다. 설정 · 상태 사전은 JSON 으로 심어 화면과 서버가 같은 값을 읽는다. -#}
+<body class="cl" data-screen="{{ screen }}">
+    <script type="application/json" id="i18n">{{ catalog | tojson }}</script>
+    <script type="application/json" id="cl-status">{{ status_table | tojson }}</script>
+    <script type="application/json" id="cl-settings">{{ hospital | tojson }}</script>
+    <script type="application/json" id="cl-page">{{ page_data | tojson }}</script>
+    {%- set q = '?lang=en' if lang == 'en' else '' %}
+    <header class="cl-header">
+        <div class="cl-header__left">
+            <div class="cl-header__brand">
+                <span class="cl-header__product">{{ t('clinician.title') }}</span>
+                {% if hospital_name %}<span class="cl-header__org">{{ hospital_name }}</span>{% endif %}
+            </div>
+            <a class="cl-header__button" href="/mediup/cases{{ q }}" data-leave="list"{% if area == 'cases' %} aria-current="page"{% endif %}>
+                <svg class="cl-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 17a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.9a2 2 0 0 1-1.69-.9l-.81-1.2a2 2 0 0 0-1.67-.9H8a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2Z"/><path d="M2 8v11a2 2 0 0 0 2 2h14"/></svg>
+                {{ t('clinician.header.cases') }}
+            </a>
+        </div>
+        {% if user %}
+        <div class="cl-header__right">
+            <button type="button" class="cl-header__button cl-header__user" id="cl-user" aria-expanded="false">
+                <span id="cl-user-name">{{ user.name }}</span>
+                <svg class="cl-icon cl-header__divider" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14"/></svg>
+                <span id="cl-user-dept">{{ user.dept }}</span>
+                <svg class="cl-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <button type="button" class="cl-header__button" id="cl-logout">
+                <svg class="cl-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg>
+                {{ t('clinician.header.logout') }}
+            </button>
+        </div>
+        {% endif %}
+    </header>
+    <nav class="cl-crumbs" id="cl-crumbs" aria-label="{{ t('clinician.crumbs') }}">
+        <ol>
+            {% for crumb in crumbs %}
+            {% if not loop.first %}<li class="cl-crumbs__sep" aria-hidden="true"><svg class="cl-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></li>{% endif %}
+            <li>{% if crumb.href and not loop.last %}<a href="{{ crumb.href }}{{ q }}">{{ t(crumb.key) }}</a>{% else %}<span aria-current="page">{{ t(crumb.key) }}</span>{% endif %}</li>
+            {% endfor %}
+        </ol>
+    </nav>
+    <div class="cl-frame">
+        {% if sidebar %}
+        {#- 묻기 · 검토 묶음은 병원이 기능을 끄면 비활성이 아니라 숨김(04.01 화면 G · H) -#}
+        <nav class="cl-sidebar" id="cl-sidebar" aria-label="{{ t('clinician.nav.label') }}">
+            <ul class="cl-sidebar__group" aria-labelledby="cl-nav-read">
+                <li class="cl-sidebar__group-title" id="cl-nav-read">{{ t('clinician.nav.read') }}</li>
+                <li><a class="cl-sidebar__item{% if sidebar.current == 'toc' %} cl-sidebar__item--open{% endif %}" href="{{ sidebar.summary_href }}"{% if sidebar.current == 'summary' %} aria-current="page"{% endif %}>{{ t('clinician.nav.ai_summary') }}</a>
+                    <ol class="cl-toc" id="cl-toc"></ol>
+                </li>
+                <li><a class="cl-sidebar__item" href="{{ sidebar.documents_href }}"{% if sidebar.current == 'documents' %} aria-current="page"{% endif %}>
+                    <span>{{ t('clinician.nav.documents') }}</span>
+                    <span class="cl-sidebar__count">{% if sidebar.documents is not none %}{{ t('clinician.nav.document_count', n=sidebar.documents) }}{% endif %}<svg class="cl-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span>
+                </a></li>
+            </ul>
+            {% if hospital.chat %}
+            <ul class="cl-sidebar__group" aria-labelledby="cl-nav-ask" data-group="ask">
+                <li class="cl-sidebar__group-title" id="cl-nav-ask">{{ t('clinician.nav.ask') }}</li>
+                <li><a class="cl-sidebar__item" href="{{ sidebar.chat_href }}"{% if sidebar.current == 'chat' %} aria-current="page"{% endif %}>{{ t('clinician.nav.record_chat') }}</a></li>
+            </ul>
+            {% endif %}
+            {% if hospital.review %}
+            <ul class="cl-sidebar__group" aria-labelledby="cl-nav-review" data-group="review">
+                <li class="cl-sidebar__group-title" id="cl-nav-review">{{ t('clinician.nav.review') }}</li>
+                <li><a class="cl-sidebar__item" href="{{ sidebar.review_href }}"{% if sidebar.current == 'review' %} aria-current="page"{% endif %}>
+                    <span class="cl-sidebar__label">{{ t('clinician.nav.review_draft') }}{% if sidebar.review_sub %}<span class="cl-sidebar__sub">{{ t(sidebar.review_sub) }}</span>{% endif %}</span>
+                </a></li>
+            </ul>
+            {% endif %}
+        </nav>
+        {% endif %}
+        <main class="cl-main" id="cl-main">
+            <div id="cl-flash"></div>
+            <div class="cl-main__panel" id="cl-panel"></div>
+        </main>
+    </div>
+    <script type="module" src="/static/js/clinician/app.js?v={{ asset_version }}"></script>
+</body>
+</html>

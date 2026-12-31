@@ -1,0 +1,138 @@
+From 162d456f5e37f8db444802de8e0920f317f45dc2 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 10:51:08 +0900
+Subject: [PATCH] =?UTF-8?q?fix(console):=20ADM=2003.09=20=EB=AC=B8?=
+ =?UTF-8?q?=EA=B5=AC=EB=A5=BC=20Figma=20v2.1.0=20=EC=B5=9C=EC=8B=A0?=
+ =?UTF-8?q?=EB=B3=B8=EC=9C=BC=EB=A1=9C=20=EB=B0=94=EA=BE=BC=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+제목 아래 설명, 안내 배너, 직접 접수 · 스캔 동시 저장 설명, 하단 안내 5개.
+기본값(새 설치는 직접 접수만)은 이미 맞아 바꾸지 않고 시험으로 고정한다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/i18n/en.json b/app/i18n/en.json
+index 03be5ee9b..d2c31ff92 100644
+--- a/app/i18n/en.json
++++ b/app/i18n/en.json
+@@ -727,11 +727,11 @@
+   "console.reassign.err_target": "Please choose another active clinician in the same hospital.",
+   "console.reassign.err_undo": "The undo time has passed or the clinician changed again.",
+   "console.intake.title": "Document intake",
+-  "console.intake.subtitle": "Set how documents come into MediUp and where they are received. MediUp reads only the folders you specify.",
++  "console.intake.subtitle": "Set how documents come into MediUp and where they are received. Direct intake is the default; the hospital chooses other methods when it needs them.",
+   "console.folders.title": "Department and doctor folders",
+   "console.folders.subtitle": "Check the scan folders created for clinician accounts and choose who receives documents saved in a department folder.",
+   "console.intake.banner_title": "Currently applied",
+-  "console.intake.banner": "Changes reach clinician screens only after they are applied. MediUp does not access the HIS or EMR.",
++  "console.intake.banner": "Changes reach clinician screens only after they are applied. Some intake methods may need settings from the hospital IT staff.",
+   "console.intake.banner_draft_title": "Settings draft",
+   "console.intake.banner_draft": "Not yet applied to clinician screens.",
+   "console.intake.tile_profiles": "Intake methods",
+@@ -742,9 +742,9 @@
+   "console.intake.tile_today": "{n} scheduled today",
+   "console.intake.section_settings": "Intake methods and processing",
+   "console.intake.direct": "Direct intake",
+-  "console.intake.direct_desc": "Uploaded on screen by registration, medical records or clinicians (clinician 03.02). Cannot be turned off",
++  "console.intake.direct_desc": "Default method. Uploaded on screen by registration, medical records or clinicians. Works without any integration settings and cannot be turned off",
+   "console.intake.scan": "Save with scan",
+-  "console.intake.scan_desc": "When scanning for the EMR, the same PDF is saved to the clinician folder. Records for tomorrow are summarized overnight",
++  "console.intake.scan_desc": "Optional method. When scanning for the EMR, the same PDF is also saved to a shared folder. Needs shared folder permissions and a scan save location",
+   "console.intake.export": "Hospital export",
+   "console.intake.bulk": "Bulk upload",
+   "console.intake.bulk_desc": "Upload files downloaded from the EMR as patient folders. Shown only on clinician and clinical support screens",
+@@ -812,7 +812,7 @@
+   "console.intake.path_system": "The system administrator changes the path.",
+   "console.intake.err_check": "The connection could not be checked. Try again.",
+   "console.intake.path_help": "Files left in the old path are not moved automatically. The change takes effect after the draft is saved and applied.",
+-  "console.intake.footnote": "MediUp reads only the specified folders and does not access the HIS or EMR. Files that do not follow the folder rules are not received and are moved to the receiving folder's review folder.",
++  "console.intake.footnote": "Automatic intake reads files in the specified folders. Files that do not follow the folder rules are not received and are moved to the receiving folder's review folder.",
+   "console.intake.folders_link": "View department and doctor folders",
+   "console.intake.folder_failed": "Folders could not be created for {n} clinicians. Check them in Departments and clinician folders.",
+   "console.intake.guide": "Save intake guide",
+diff --git a/app/i18n/ko.json b/app/i18n/ko.json
+index 35c8712c1..d003e9efa 100644
+--- a/app/i18n/ko.json
++++ b/app/i18n/ko.json
+@@ -629,11 +629,11 @@
+   "console.reassign.err_target": "같은 병원의 사용 중인 다른 의료진을 골라 주세요.",
+   "console.reassign.err_undo": "되돌릴 수 있는 시간이 지났거나 담당이 다시 바뀌었습니다.",
+   "console.intake.title": "문서 인입 경로",
+-  "console.intake.subtitle": "문서가 MediUp에 들어오는 방식과 받는 곳을 정합니다. MediUp은 지정한 폴더만 읽습니다.",
++  "console.intake.subtitle": "문서가 MediUp에 들어오는 방식과 받는 곳을 정합니다. 기본은 직접 접수이고, 다른 방식은 병원이 필요할 때 선택합니다.",
+   "console.folders.title": "진료과와 담당의 폴더",
+   "console.folders.subtitle": "의료진 계정으로 만들어진 스캔 폴더의 상태를 보고, 진료과 폴더로 들어온 문서를 받을 기본 담당을 정합니다.",
+   "console.intake.banner_title": "현재 적용 중",
+-  "console.intake.banner": "변경한 설정은 적용해야 의료진 화면에 반영됩니다. MediUp은 HIS와 EMR에 접근하지 않습니다.",
++  "console.intake.banner": "변경한 설정은 적용해야 의료진 화면에 반영됩니다. 인입 방식에 따라 병원 전산 담당자의 설정이 필요할 수 있습니다.",
+   "console.intake.banner_draft_title": "설정 초안",
+   "console.intake.banner_draft": "의료진 화면에는 아직 적용되지 않았습니다.",
+   "console.intake.tile_profiles": "인입 방식",
+@@ -644,9 +644,9 @@
+   "console.intake.tile_today": "오늘 진료 예정 {n}건",
+   "console.intake.section_settings": "인입 방식과 처리",
+   "console.intake.direct": "직접 접수",
+-  "console.intake.direct_desc": "원무, 의무기록, 의료진이 화면에서 올림(의료진 03.02). 끌 수 없음",
++  "console.intake.direct_desc": "기본 방식. 원무, 의무기록, 의료진이 화면에서 올림. 별도 연동 설정 없이 사용하며 끌 수 없음",
+   "console.intake.scan": "스캔 동시 저장",
+-  "console.intake.scan_desc": "EMR용으로 스캔할 때 같은 PDF를 의료진 폴더에도 저장. 진료 전날 기록을 밤사이 요약",
++  "console.intake.scan_desc": "선택 방식. EMR용으로 스캔할 때 같은 PDF를 공유 폴더에도 저장. 공유 폴더 권한과 스캔 저장 위치 설정 필요",
+   "console.intake.export": "병원 내보내기",
+   "console.intake.bulk": "일괄 올리기",
+   "console.intake.bulk_desc": "EMR에서 내려받은 파일을 환자별 폴더째 올림. 의료진과 진료지원 화면에만 보임",
+@@ -714,7 +714,7 @@
+   "console.intake.path_system": "경로는 시스템관리자가 바꿉니다.",
+   "console.intake.err_check": "연결을 확인하지 못했습니다. 다시 시도해 주세요.",
+   "console.intake.path_help": "옛 경로에 남은 파일은 자동으로 옮기지 않습니다. 설정 초안을 저장한 뒤 적용해야 바뀝니다.",
+-  "console.intake.footnote": "MediUp은 지정한 폴더만 읽고 HIS와 EMR에는 접근하지 않습니다. 폴더 규칙과 다른 파일은 접수하지 않고 받는 곳의 확인 필요 폴더로 옮깁니다.",
++  "console.intake.footnote": "자동 인입은 지정한 폴더의 파일을 읽습니다. 폴더 규칙과 다른 파일은 접수하지 않고 받는 곳의 확인 필요 폴더로 옮깁니다.",
+   "console.intake.folders_link": "진료과와 담당의 폴더 보기",
+   "console.intake.folder_failed": "폴더를 만들지 못한 의료진 {n}명이 있습니다. 진료과와 담당의 폴더에서 확인해 주세요.",
+   "console.intake.guide": "접수 가이드 저장",
+diff --git a/tests/console/test_intake.py b/tests/console/test_intake.py
+index 89f9cfad1..1ae62a2f5 100644
+--- a/tests/console/test_intake.py
++++ b/tests/console/test_intake.py
+@@ -1,5 +1,6 @@
+ """ADM 03.09 문서 인입 경로 (TEST-ADM-INT-01, 설정 초안 · 받는 곳 확인 · 권한)"""
+ 
++import json
+ from dataclasses import replace
+ from pathlib import Path
+ from uuid import uuid4
+@@ -376,3 +377,30 @@ async def register(path: Path, depts: str = "진료협력센터") -> str:
+     assert (await intake.applied(db_session, "hospital")).sources == ()
+     [event] = await audit(db_session, "INTAKE_CONFIG_CHANGED")
+     assert event["sources"] == ["외래 스캔"] and str(root) not in str(event)
++
++
++def test_new_install_uses_direct_intake_only() -> None:
++    """12-22 PO: 새로 설치한 병원은 직접 접수만. 저장된 병원 설정값은 그대로 읽는다"""
++    profiles = intake.load(None).dump()["profiles"]
++    assert profiles == {"direct": True, "scan": False, "export": False, "bulk": False}
++    assert intake.Config().active_sources() == []
++    saved = intake.load({"profiles": {"scan": True, "export": True}}).dump()
++    assert saved["profiles"]["scan"] is True and saved["profiles"]["export"] is True
++
++
++def test_intake_copy_follows_figma_v210() -> None:
++    """12-22 PO: 03.09 제목 아래 설명, 안내 배너, 두 방식 설명, 하단 안내(Figma)"""
++    ko = json.loads(
++        (Path(__file__).parents[2] / "app/i18n/ko.json").read_text(encoding="utf-8")
++    )
++    assert ko["console.intake.subtitle"].endswith(
++        "기본은 직접 접수이고, 다른 방식은 병원이 필요할 때 선택합니다."
++    )
++    assert ko["console.intake.banner"].endswith(
++        "인입 방식에 따라 병원 전산 담당자의 설정이 필요할 수 있습니다."
++    )
++    assert ko["console.intake.direct_desc"].startswith("기본 방식.")
++    assert ko["console.intake.scan_desc"].startswith("선택 방식.")
++    assert ko["console.intake.footnote"].startswith(
++        "자동 인입은 지정한 폴더의 파일을 읽습니다."
++    )
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)

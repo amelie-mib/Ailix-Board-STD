@@ -1,0 +1,985 @@
+From f718c5b250cff987440b3ab7196161be6786de51 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 10:54:47 +0900
+Subject: [PATCH 1/3] =?UTF-8?q?fix(clinician):=20=EB=B2=94=EC=9C=84?=
+ =?UTF-8?q?=EB=A5=BC=20=EC=A0=95=ED=95=98=EC=A7=80=20=EC=95=8A=EC=9D=80=20?=
+ =?UTF-8?q?=EC=A0=91=EC=88=98=20=EA=B1=B4=20=EC=A1=B0=ED=9A=8C=20=C2=B7=20?=
+ =?UTF-8?q?=EC=9E=A0=EA=B8=88=EC=9D=80=20=EC=95=84=EB=AC=B4=20=EA=B1=B4?=
+ =?UTF-8?q?=EB=8F=84=20=EB=8F=8C=EB=A0=A4=EC=A3=BC=EC=A7=80=20=EC=95=8A?=
+ =?UTF-8?q?=EB=8A=94=EB=8B=A4(12-22=20PO=205=EB=B2=88)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+CaseScope.sql() · allows() · lock_statement() 는 범위(scope)를 켜지 않은 요청에서
+모든 접수 건을 통과시켰다. 이제 의료진 담당 범위, 문서접수 자기 접수(receipt_ref),
+시스템 경로(ClinicalContext.system) 중 하나가 없으면 false() 다.
+
+- intake.visible · by_idempotency_key · discarded_for_pages 도 범위가 없으면 빈 결과
+- 시스템 경로를 밝힘: 작업자 재처리 주기(jobs.advance), 공유 폴더 인입(watcher),
+  보존 기간 삭제와 원장 재적용(deletions), 중단 접수 정리(cleanup), 운영자 재처리
+  (console_jobs), 운영자 파기(admin purge)
+- 문서접수 화면(intake_receipts)은 delegated_intake.own 이 자기 접수 범위를 정한다
+- 시험: 호출부마다 다른 계정의 접수 건이 보이지 않는지, 범위 없는 호출이 빈 결과인지
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/routers/admin.py b/app/routers/admin.py
+index 280d9b1ee..b058a2e06 100644
+--- a/app/routers/admin.py
++++ b/app/routers/admin.py
+@@ -17,7 +17,7 @@
+ from app.models.database import get_db
+ from app.models.mediup import Case
+ from app.routers.console_retention import DeletionReader, PolicyEditor, may_run
+-from app.services import audit_export, credentials, csv_export
++from app.services import audit_export, clinical_context, credentials, csv_export
+ from app.services.console import deletions, retention
+ from app.services.mediup import purge as case_purge
+ from app.services.mediup.actor import Actor
+@@ -143,6 +143,8 @@ async def purge_case(
+     → DB 순서로 지운다. 엔진 단계가 실패해도 DB 는 지우고 engine 에 실패를 보인다.
+     같은 파기를 다시 보내면 실패 · 확인 필요인 엔진 단계를 다시 시도한다.
+     """
++    # 사람 범위가 없는 시스템 경로다. 범위 없는 접수 잠금 · 조회는 0행이다(12-22 PO)
++    clinical_context.system(db)
+     case = await _case(db, case_id, lock=True)
+     refused = await case_purge.refusal(db, case, body.reason_code)
+     if refused is not None:
+diff --git a/app/routers/console_jobs.py b/app/routers/console_jobs.py
+index 31671c553..9b163c98d 100644
+--- a/app/routers/console_jobs.py
++++ b/app/routers/console_jobs.py
+@@ -25,7 +25,7 @@
+ from app.routers.common import invalid, not_found, reply
+ from app.routers.console_accounts import DB, record
+ from app.routers.console_retention import extras_of
+-from app.services import audit_log, clock, solution_status, worker
++from app.services import audit_log, clinical_context, clock, solution_status, worker
+ from app.services.console import errors, intake, roles
+ from app.services.console import jobs as store
+ from app.services.console import violations as violation_store
+@@ -511,6 +511,8 @@ async def reprocess(
+         await db.commit()
+         raise error
+     job, case, latest = await load(db, tenant, ref)
++    # 운영자 재처리는 의료진 범위가 없는 시스템 경로다(12-22 PO)
++    clinical_context.system(db)
+     try:
+         new, created = await store.start_reprocess(
+             db,
+diff --git a/app/services/clinical_context.py b/app/services/clinical_context.py
+index c5c306ef3..e55d707e3 100644
+--- a/app/services/clinical_context.py
++++ b/app/services/clinical_context.py
+@@ -20,6 +20,9 @@ class ClinicalContext:
+     session_hash: str | None = None
+     receipt_ref: str | None = None
+     scope: bool = False
++    # 사람의 범위 없이 모든 접수 건을 다뤄야 하는 시스템 경로(워커 · 운영콘솔 작업)만
++    # 켠다. 범위도 이 표시도 없으면 CaseScope 는 아무 건도 통과시키지 않는다(12-22 PO)
++    system: bool = False
+ 
+ 
+ def get(session: AsyncSession) -> ClinicalContext:
+@@ -33,6 +36,7 @@ def get(session: AsyncSession) -> ClinicalContext:
+         session_hash=session.info.get("clinical_session_hash"),
+         receipt_ref=session.info.get("intake_receipt_ref"),
+         scope=bool(session.info.get("clinical_scope")),
++        system=bool(session.info.get("clinical_system")),
+     )
+ 
+ 
+@@ -42,6 +46,11 @@ def update(session: AsyncSession, **changes: Any) -> ClinicalContext:
+     return value
+ 
+ 
++def system(session: AsyncSession) -> ClinicalContext:
++    """사람 범위 없이 모든 접수 건을 다루는 시스템 경로임을 밝힌다"""
++    return update(session, system=True)
++
++
+ def clear_intake(session: AsyncSession) -> ClinicalContext:
+     return update(session, receipt_ref=None)
+ 
+diff --git a/app/services/console/deletions.py b/app/services/console/deletions.py
+index 85cfa2b8c..11cc745ea 100644
+--- a/app/services/console/deletions.py
++++ b/app/services/console/deletions.py
+@@ -49,7 +49,13 @@
+     EngineConversation,
+     EngineCopy,
+ )
+-from app.services import audit_log, clock, engine_chat, engine_cleanup
++from app.services import (
++    audit_log,
++    clinical_context,
++    clock,
++    engine_chat,
++    engine_cleanup,
++)
+ from app.services.agent_service import (
+     CHECKING,
+     KEPT,
+@@ -215,6 +221,7 @@ async def replay(db: AsyncSession, tenant: str) -> int:
+     아무것도 지우지 않고 멈춘다(원장이 다른 병원 접수를 가리킴). 원장 줄의 서명 ·
+     해시 검사는 다음 버전 후보다.
+     """
++    clinical_context.system(db)  # 원장 재적용은 사람 범위가 없다(12-22 PO)
+     entries = ledger_read(tenant)
+     if not entries:
+         return 0
+@@ -798,6 +805,7 @@ async def _attempt(
+     한 종류를 지울 때는 삭제와 처리 상태를 한 트랜잭션으로 커밋하고, 커밋한 뒤에만
+     원장에 적는다.
+     """
++    clinical_context.system(db)  # 보존 기간 삭제는 사람 범위가 없다(12-22 PO)
+     case = await db.get(Case, case_id, populate_existing=True)
+     assert case is not None
+     error: str | None = None
+diff --git a/app/services/console/jobs.py b/app/services/console/jobs.py
+index 6574872a4..e9c07a5bb 100644
+--- a/app/services/console/jobs.py
++++ b/app/services/console/jobs.py
+@@ -49,7 +49,7 @@
+     SummaryMode,
+     SummaryRevision,
+ )
+-from app.services import audit_log, clock, engine_errors, refs
++from app.services import audit_log, clinical_context, clock, engine_errors, refs
+ from app.services.console import intake_limit
+ from app.services.console import reassign as routes
+ from app.services.mediup import assignment_change, cases, documents, revisions
+@@ -1149,6 +1149,8 @@ async def advance(db: AsyncSession, tenant: str) -> int:
+     다시 읽기가 모두 끝나면, 결과를 만들 수 있는 접수 건(환자 확인, 요약 켜짐, 넣을 문서
+     있음)에 새 AI 결과(n+1)를 만든다. 기존 결과와 승인본은 그대로 둔다.
+     """
++    # 작업자 주기는 사람 범위가 없는 시스템 경로다(12-22 PO)
++    clinical_context.system(db)
+     active = list(
+         await db.scalars(
+             select(ProcessingJob).where(
+diff --git a/app/services/console/watcher.py b/app/services/console/watcher.py
+index eb073adc2..d805f4577 100644
+--- a/app/services/console/watcher.py
++++ b/app/services/console/watcher.py
+@@ -30,7 +30,7 @@
+ from app.models.console import IntakeFile, ScanFolder
+ from app.models.local_account import LocalAccount
+ from app.models.mediup import Case, CaseDocument, CaseState
+-from app.services import clock, worker
++from app.services import clinical_context, clock, worker
+ from app.services.console import accounts, folders, intake, intake_limit, policy
+ from app.services.console.intake_store import Found, Store
+ from app.services.mediup import assignment_change, cases
+@@ -294,6 +294,8 @@ async def _receive(
+     data: bytes,
+ ) -> str:
+     """접수 건을 만들고 문서를 받는다. 앞 건이 아직 읽는 중이면 다음 주기로 미룬다"""
++    # 공유 폴더 인입은 사람 범위가 없는 시스템 경로다(12-22 PO)
++    clinical_context.system(db)
+     content_type = TYPES[Path(item.rel[-1]).suffix.lower()]
+     try:
+         prepared = await asyncio.to_thread(
+diff --git a/app/services/mediup/cleanup.py b/app/services/mediup/cleanup.py
+index 991f420f8..40826fd4d 100644
+--- a/app/services/mediup/cleanup.py
++++ b/app/services/mediup/cleanup.py
+@@ -11,6 +11,7 @@
+ from sqlalchemy.ext.asyncio import AsyncSession
+ 
+ from app.models.mediup import Case, CaseDocument, CaseState
++from app.services import clinical_context
+ from app.services.mediup import intake as case_intake
+ from app.services.mediup import private_inputs, purge
+ from app.services.mediup.actor import SYSTEM
+@@ -44,6 +45,7 @@ async def run(session: AsyncSession, now: datetime | None = None) -> int:
+         case = await session.scalar(select(Case).where(Case.id == case_id))
+         if case is None:
+             continue
++        clinical_context.system(session)  # 시스템 경로(12-22 PO)
+         try:
+             await purge.discard(session, case, SYSTEM, trigger=INTERRUPTED)
+         except case_intake.CaseError:
+diff --git a/app/services/mediup/delegated_intake.py b/app/services/mediup/delegated_intake.py
+index ccceb8674..06c3fed2b 100644
+--- a/app/services/mediup/delegated_intake.py
++++ b/app/services/mediup/delegated_intake.py
+@@ -10,7 +10,7 @@
+ from app.config import settings
+ from app.models.account_control import AccountControl
+ from app.models.mediup import Case, CaseState, IdentityCheck
+-from app.services import audit_log
++from app.services import audit_log, clinical_context
+ from app.services.mediup import (
+     account_access,
+     cases,
+@@ -123,6 +123,8 @@ async def own(
+     )
+     if case is None or case.state not in (CaseState.OPEN, CaseState.SEALED):
+         raise intake.not_found()
++    # 뒤따르는 접수 잠금(cases.lock)을 자기 접수로 좁힌다(12-22 PO)
++    clinical_context.update(session, receipt_ref=receipt_ref)
+     if not include_closed and await cases.open_deletion_request(session, case.id):
+         raise intake.deletion_requested()
+     return case
+diff --git a/app/services/mediup/intake.py b/app/services/mediup/intake.py
+index def9c8481..1cf9b0a88 100644
+--- a/app/services/mediup/intake.py
++++ b/app/services/mediup/intake.py
+@@ -153,9 +153,7 @@ async def visible(
+     `deletion_requested_ok` 는 한 건 조회와 요청 취소만 쓴다.
+     """
+     query = select(Case).where(Case.public_id == public_id)
+-    scope = owner_scope.CaseScope.current(session)
+-    if scope.scope:
+-        query = query.where(scope.sql())
++    query = query.where(owner_scope.CaseScope.current(session).sql())
+     case: Case | None = await session.scalar(query)
+     if case is None or case.state in (CaseState.DISCARDED, CaseState.PURGED):
+         raise not_found()
+@@ -189,7 +187,7 @@ async def by_idempotency_key(
+     query = select(Case).where(Case.idempotency_key == key)
+     if creator_ref:
+         query = query.where(Case.created_by_ref == creator_ref)
+-    elif owner_scope.CaseScope.current(session).scope:
++    else:
+         query = query.where(owner_scope.CaseScope.current(session).sql())
+     found: Case | None = await session.scalar(query)
+     return found
+@@ -816,7 +814,7 @@ async def discarded_for_pages(session: AsyncSession, public_id: str) -> bool:
+     # _upload_case 와 같은 범위 안에서만 거절 사유를 돌려준다.
+     if receipt_ref := clinical_context.get(session).receipt_ref:
+         query = query.where(Case.receipt_ref == receipt_ref)
+-    elif owner_scope.CaseScope.current(session).scope:
++    else:
+         query = query.where(owner_scope.CaseScope.current(session).sql())
+     case = await session.scalar(query)
+     return case is not None and await _discarded_for_pages(session, case)
+diff --git a/app/services/mediup/owner_scope.py b/app/services/mediup/owner_scope.py
+index 18075b5a0..d864f52e0 100644
+--- a/app/services/mediup/owner_scope.py
++++ b/app/services/mediup/owner_scope.py
+@@ -12,7 +12,7 @@
+ from datetime import UTC, date, datetime
+ from typing import Any
+ 
+-from sqlalchemy import ColumnElement, exists, select, true
++from sqlalchemy import ColumnElement, exists, false, select, true
+ from sqlalchemy.ext.asyncio import AsyncSession
+ 
+ from app.models.clinical_session import ClinicalSession
+@@ -32,6 +32,7 @@ class CaseScope:
+     receipt_ref: str | None = None
+     scope: bool = False
+     session_hash: str | None = None
++    system: bool = False
+ 
+     @classmethod
+     def current(cls, session: AsyncSession) -> "CaseScope":
+@@ -42,6 +43,7 @@ def current(cls, session: AsyncSession) -> "CaseScope":
+             receipt_ref=context.receipt_ref,
+             scope=context.scope,
+             session_hash=context.session_hash,
++            system=context.system,
+         )
+ 
+     def owner_sql(self) -> ColumnElement[bool]:
+@@ -54,11 +56,23 @@ def receipt_sql(self) -> ColumnElement[bool]:
+         return Case.receipt_ref == self.receipt_ref
+ 
+     def sql(self) -> ColumnElement[bool]:
+-        return self.owner_sql() if self.scope else true()
++        """범위를 정하지 않으면 아무 건도 통과시키지 않는다(12-22 PO)
++
++        의료진 범위 → 담당 범위, 문서접수 → 자기 접수, 시스템 경로 → 전체.
++        """
++        if self.scope:
++            return self.owner_sql()
++        if self.receipt_ref:
++            return self.receipt_sql()
++        if self.system:
++            return true()
++        return false()
+ 
+     def allows(self, case: Case) -> bool:
+         if not self.scope:
+-            return True
++            if self.receipt_ref:
++                return case.receipt_ref == self.receipt_ref
++            return self.system
+         return case.clinician_ref == self.subject_ref or (
+             case.clinician_ref in self.supervisors
+         )
+@@ -74,6 +88,8 @@ def lock_statement(self, statement: Any, *, include_scope: bool = True) -> Any:
+                 statement = statement.where(self.receipt_sql())
+             elif self.scope:
+                 statement = statement.where(self.owner_sql())
++            elif not self.system:
++                statement = statement.where(false())
+         if self.session_hash:
+             statement = statement.where(
+                 exists().where(
+diff --git a/tests/clinician/test_case_scope_default.py b/tests/clinician/test_case_scope_default.py
+new file mode 100644
+index 000000000..50a57d1b5
+--- /dev/null
++++ b/tests/clinician/test_case_scope_default.py
+@@ -0,0 +1,203 @@
++"""범위를 정하지 않은 접수 건 조회는 아무 건도 돌려주지 않는다(12-22 PO 5번)
++
++CaseScope.sql() · allows() · lock_statement() 와 이를 감싼 intake.visible,
++intake.by_idempotency_key, intake.discarded_for_pages, cases.lock 을 호출부마다
++본다. 의료진 범위면 다른 계정의 접수 건이 보이지 않고, 범위도 시스템 표시도 없으면
++빈 결과(막는 쪽)다. 합성 값만 쓴다.
++"""
++
++import pytest
++from sqlalchemy import select
++from sqlalchemy.ext.asyncio import AsyncSession
++
++from app.models.mediup import Case, CaseState
++from app.services import clinical_context
++from app.services.mediup import cases, intake
++from app.services.mediup.owner_scope import CaseScope
++
++MINE = "person:hospital:doc01"
++OTHER = "person:hospital:doc02"
++DESK = "person:hospital:desk01"
++
++
++async def _seed(db: AsyncSession) -> tuple[Case, Case, Case]:
++    rows = (
++        Case(
++            public_id="01SCOPEMINE000000000000000",
++            display_scope="2026",
++            display_no=901,
++            state=CaseState.SEALED,
++            idempotency_key="scope-mine",
++            clinician_ref=MINE,
++        ),
++        Case(
++            public_id="01SCOPEOTHER00000000000000",
++            display_scope="2026",
++            display_no=902,
++            state=CaseState.SEALED,
++            idempotency_key="scope-other",
++            clinician_ref=OTHER,
++        ),
++        Case(
++            public_id="01SCOPEDISC000000000000000",
++            display_scope="2026",
++            display_no=903,
++            state=CaseState.DISCARDED,
++            idempotency_key="scope-discarded",
++            clinician_ref=OTHER,
++            receipt_ref=DESK,
++        ),
++    )
++    db.add_all(rows)
++    await db.commit()
++    return rows
++
++
++def _as_clinician(db: AsyncSession, subject: str = MINE) -> None:
++    clinical_context.update(db, subject_ref=subject, scope=True, supervisors=())
++
++
++async def _visible_ids(db: AsyncSession) -> set[str]:
++    found = await db.scalars(select(Case.public_id).where(CaseScope.current(db).sql()))
++    return set(found)
++
++
++async def test_sql_without_scope_returns_nothing(db_session: AsyncSession) -> None:
++    await _seed(db_session)
++    clinical_context.clear(db_session)
++    assert await _visible_ids(db_session) == set()
++
++
++async def test_sql_with_scope_hides_other_accounts(db_session: AsyncSession) -> None:
++    mine, other, _ = await _seed(db_session)
++    _as_clinician(db_session)
++    assert await _visible_ids(db_session) == {mine.public_id}
++
++
++async def test_sql_for_intake_desk_is_own_receipts(db_session: AsyncSession) -> None:
++    _, _, discarded = await _seed(db_session)
++    clinical_context.update(db_session, receipt_ref=DESK)
++    assert await _visible_ids(db_session) == {discarded.public_id}
++
++
++async def test_sql_system_path_sees_all(db_session: AsyncSession) -> None:
++    await _seed(db_session)
++    clinical_context.system(db_session)
++    assert len(await _visible_ids(db_session)) == 3
++
++
++async def test_allows_without_scope_is_false(db_session: AsyncSession) -> None:
++    mine, other, discarded = await _seed(db_session)
++    assert CaseScope().allows(mine) is False
++    scoped = CaseScope(subject_ref=MINE, scope=True)
++    assert scoped.allows(mine) and not scoped.allows(other)
++    desk = CaseScope(receipt_ref=DESK)
++    assert desk.allows(discarded) and not desk.allows(mine)
++    assert CaseScope(system=True).allows(other)
++
++
++@pytest.mark.parametrize("deletion_ok", [False, True])
++async def test_intake_visible(db_session: AsyncSession, deletion_ok: bool) -> None:
++    mine, other, _ = await _seed(db_session)
++    clinical_context.clear(db_session)
++    with pytest.raises(intake.CaseError):
++        await intake.visible(
++            db_session, mine.public_id, deletion_requested_ok=deletion_ok
++        )
++    _as_clinician(db_session)
++    found = await intake.visible(
++        db_session, mine.public_id, deletion_requested_ok=deletion_ok
++    )
++    assert found.id == mine.id
++    with pytest.raises(intake.CaseError):
++        await intake.visible(
++            db_session, other.public_id, deletion_requested_ok=deletion_ok
++        )
++
++
++async def test_by_idempotency_key(db_session: AsyncSession) -> None:
++    mine, other, _ = await _seed(db_session)
++    clinical_context.clear(db_session)
++    assert await intake.by_idempotency_key(db_session, "scope-mine") is None
++    _as_clinician(db_session)
++    assert await intake.by_idempotency_key(db_session, "scope-other") is None
++    found = await intake.by_idempotency_key(db_session, "scope-mine")
++    assert found is not None and found.id == mine.id
++
++
++async def test_discarded_for_pages(db_session: AsyncSession) -> None:
++    _, _, discarded = await _seed(db_session)
++    calls: list[int] = []
++
++    async def spy(session: AsyncSession, case: Case) -> bool:
++        calls.append(case.id)
++        return True
++
++    original = intake._discarded_for_pages
++    intake._discarded_for_pages = spy  # type: ignore[assignment]
++    try:
++        clinical_context.clear(db_session)
++        assert not await intake.discarded_for_pages(db_session, discarded.public_id)
++        _as_clinician(db_session)  # 담당은 OTHER 이므로 MINE 에게 보이지 않는다
++        assert not await intake.discarded_for_pages(db_session, discarded.public_id)
++        clinical_context.clear(db_session)
++        clinical_context.update(db_session, receipt_ref=DESK)
++        assert await intake.discarded_for_pages(db_session, discarded.public_id)
++    finally:
++        intake._discarded_for_pages = original  # type: ignore[assignment]
++    assert calls == [discarded.id]
++
++
++async def test_lock_without_scope_takes_nothing(db_session: AsyncSession) -> None:
++    seeded = await _seed(db_session)
++    mine_id, other_id = seeded[0].id, seeded[1].id  # rollback 뒤 행이 만료된다
++    clinical_context.clear(db_session)
++    assert not await cases.lock(db_session, mine_id, [CaseState.SEALED])
++    await db_session.rollback()
++    _as_clinician(db_session)
++    assert not await cases.lock(db_session, other_id, [CaseState.SEALED])
++    assert await cases.lock(db_session, mine_id, [CaseState.SEALED])
++    await db_session.rollback()
++    clinical_context.clear(db_session)
++    clinical_context.system(db_session)
++    assert await cases.lock(db_session, other_id, [CaseState.SEALED])
++    await db_session.rollback()
++
++
++async def test_receipt_desk_lock_is_own_receipts(db_session: AsyncSession) -> None:
++    """문서접수 화면(intake_receipts)은 자기 접수를 찾은 뒤 그 범위로만 잠근다"""
++    from app.services.mediup import delegated_intake
++
++    seeded = await _seed(db_session)
++    mine_id = seeded[0].id
++    sealed = Case(
++        public_id="01SCOPEDESK000000000000000",
++        display_scope="2026",
++        display_no=904,
++        state=CaseState.SEALED,
++        idempotency_key="scope-desk",
++        clinician_ref=OTHER,
++        receipt_ref=DESK,
++    )
++    db_session.add(sealed)
++    await db_session.commit()
++    sealed_id = sealed.id
++    clinical_context.clear(db_session)
++    found = await delegated_intake.own(db_session, sealed.public_id, DESK)
++    assert found.id == sealed_id
++    assert not await cases.lock(db_session, mine_id, [CaseState.SEALED])
++    assert await cases.lock(db_session, sealed_id, [CaseState.SEALED])
++    await db_session.rollback()
++    with pytest.raises(intake.CaseError):
++        await delegated_intake.own(db_session, "01SCOPEMINE000000000000000", DESK)
++
++
++async def test_worker_reprocess_step_declares_the_system_path(
++    db_session: AsyncSession,
++) -> None:
++    """작업자 주기(jobs.advance)는 범위 없는 세션에서 시스템 경로를 밝힌다"""
++    from app.services.console import jobs
++
++    clinical_context.clear(db_session)
++    await jobs.advance(db_session, "hospital")
++    assert clinical_context.get(db_session).system
+diff --git a/tests/console/test_reprocess_verdict.py b/tests/console/test_reprocess_verdict.py
+index 47760d235..fe776622f 100644
+--- a/tests/console/test_reprocess_verdict.py
++++ b/tests/console/test_reprocess_verdict.py
+@@ -20,7 +20,7 @@
+     RevisionStatus,
+     SummaryRevision,
+ )
+-from app.services import audit_log
++from app.services import audit_log, clinical_context
+ from app.services.console import accounts, jobs
+ from tests.console.conftest import API, BROWSER, ORG, login, make
+ from tests.console.test_jobs import (
+@@ -109,6 +109,7 @@ async def test_clinician_start_is_not_counted_as_operator_work(
+     """의료진이 시작한 재처리는 요청 주체가 남고 운영자 재처리 중으로 세지 않는다"""
+     people, case, _ = await reprocess_setup(client, db_session, monkeypatch)
+     kim = people["kim"]
++    as_clinician(db_session, kim)
+     job, created = await jobs.start_reprocess(
+         db_session,
+         ORG,
+@@ -180,7 +181,13 @@ async def test_summary_failure_opens_for_clinician_only(
+     assert clinician.reason == "REPEATED_FAILURE"
+ 
+ 
++def as_clinician(db: AsyncSession, kim: Any) -> None:
++    """의료진 07.01 라우터처럼 담당 범위를 정한다(범위 없는 접수 잠금은 0행)"""
++    clinical_context.update(db, subject_ref=accounts.reference(kim), scope=True)
++
++
+ async def clinician_start(db: AsyncSession, case: Case, kim: Any, key: str) -> Any:
++    as_clinician(db, kim)
+     job, _ = await jobs.start_reprocess(
+         db,
+         ORG,
+diff --git a/tests/core/test_mediup_cases.py b/tests/core/test_mediup_cases.py
+index ba35f73ad..161a6a4b6 100644
+--- a/tests/core/test_mediup_cases.py
++++ b/tests/core/test_mediup_cases.py
+@@ -7,6 +7,7 @@
+ 
+ from app.models import database
+ from app.models.mediup import Case, CaseState
++from app.services import clinical_context
+ from app.services.mediup.cases import lock
+ from tests.core.test_revisions import _alembic
+ 
+@@ -32,6 +33,8 @@ async def test_a_write_after_a_committed_purge_finds_no_case(tmp_path: Path) ->
+             case_id = case.id
+ 
+         async with maker() as late, maker() as purge:
++            # 사람 범위가 없는 시스템 경로로 잡는다(범위 없는 잠금은 0행, 12-22 PO)
++            clinical_context.system(late)
+             assert await lock(late, case_id, [CaseState.OPEN]) is False
+             await late.rollback()
+ 
+diff --git a/tests/mediup/test_intake_api.py b/tests/mediup/test_intake_api.py
+index 08a92e51c..11492b4f9 100644
+--- a/tests/mediup/test_intake_api.py
++++ b/tests/mediup/test_intake_api.py
+@@ -501,6 +501,9 @@ async def test_an_upload_after_a_committed_discard_leaves_no_rows(
+     # 시험 클라이언트가 워커의 세션 공장을 시험 DB 로 바꿔 둔다
+     sessions = worker.async_session_maker
+     async with sessions() as late, sessions() as first:
++        # 워커 세션은 사람 범위가 없다. 시스템 경로로 밝힌다(12-22 PO)
++        clinical_context.system(late)
++        clinical_context.system(first)
+         stale = await case_intake.visible(late, case_id)
+         await purge.discard(first, await case_intake.visible(first, case_id), actor)
+         with pytest.raises(CaseError) as raised:
+diff --git a/tests/mediup/test_purge.py b/tests/mediup/test_purge.py
+index 924b2ad43..c859096d7 100644
+--- a/tests/mediup/test_purge.py
++++ b/tests/mediup/test_purge.py
+@@ -28,7 +28,7 @@
+     CaseDocument,
+     DocumentDecision,
+ )
+-from app.services import schema_service
++from app.services import clinical_context, schema_service
+ from app.services.console import deletions
+ from app.services.mediup import deletion_requests, purge
+ from app.services.mediup.actor import Actor
+@@ -387,6 +387,7 @@ async def broken(*_: Any) -> bool:
+         display="운영자", clinician_ref="operator:hospital:test", request_id=None
+     )
+     async with sessions() as session:
++        clinical_context.system(session)  # 운영자 파기는 시스템 경로(12-22 PO)
+         case = await session.scalar(select(Case).where(Case.public_id == case_id))
+         assert case is not None
+         with pytest.raises(RuntimeError):
+@@ -764,6 +765,7 @@ async def check_retraction_first(
+     review = await _open(client, case_id)
+     assert (await _approve(client, case_id, review["id"])).status_code == 201
+     async with sessions() as db:
++        clinical_context.system(db)  # 범위 없는 접수 잠금은 0행이다(12-22 PO)
+         case = await db.scalar(select(Case).where(Case.public_id == case_id))
+         assert case is not None
+         snapshot = await status.snapshot(db, case)
+
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)
+
+From 2848e08e7860f82f9c715489466d7f196f720ac4 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 11:28:32 +0900
+Subject: [PATCH 2/3] =?UTF-8?q?test(clinician):=20PostgreSQL=20=ED=8C=8C?=
+ =?UTF-8?q?=EA=B8=B0=20=EC=8B=9C=ED=97=98=EC=9D=B4=20=EC=8B=9C=EC=8A=A4?=
+ =?UTF-8?q?=ED=85=9C=20=EA=B2=BD=EB=A1=9C=EB=A5=BC=20=EB=B0=9D=ED=9E=8C?=
+ =?UTF-8?q?=EB=8B=A4(12-22=20PO=205=EB=B2=88)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/tests/integration/test_postgresql.py b/tests/integration/test_postgresql.py
+index a5ef94058..745eb7b57 100644
+--- a/tests/integration/test_postgresql.py
++++ b/tests/integration/test_postgresql.py
+@@ -9,7 +9,7 @@
+ 
+ from app.models import Document, Extraction
+ from app.models.base import Base
+-from app.services import deletion
++from app.services import clinical_context, deletion
+ from tests.helpers import audit_rows
+ from tests.integration.conftest import alembic
+ 
+@@ -253,6 +253,8 @@ async def test_purge_runs_under_the_postgresql_triggers(pg_engine: AsyncEngine)
+         operator = Actor(
+             display="운영자", clinician_ref="operator:hospital:test", request_id=None
+         )
++        # 운영자 파기는 사람 범위가 없는 시스템 경로다(12-22 PO)
++        clinical_context.system(session)
+         purged = await purge.purge_case(session, case, "WRONG_PATIENT", operator)
+ 
+         assert purged.created
+
+
+From c1168d55e133c2cdffb5fa7de13be85b906bf6e8 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 11:39:47 +0900
+Subject: [PATCH 3/3] =?UTF-8?q?fix(clinician):=20=EC=9B=8C=EC=BB=A4?=
+ =?UTF-8?q?=EA=B0=80=20=EC=97=AC=EB=8A=94=20=EC=84=B8=EC=85=98=EC=9D=B4=20?=
+ =?UTF-8?q?=EB=AA=A8=EB=91=90=20=EC=8B=9C=EC=8A=A4=ED=85=9C=20=EA=B2=BD?=
+ =?UTF-8?q?=EB=A1=9C=EB=A5=BC=20=EB=B0=9D=ED=9E=8C=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+범위 없는 접수 잠금을 막게 바꾼 뒤, 워커 세션(첫 요약, 끊긴 접수 정리, 처리 작업,
+엔진 사본 정리, 보존 기간 삭제, 읽기)과 공유 폴더 감시 주기는 시스템 경로를
+밝히지 않아 실제 서버에서 첫 요약이 0건이 될 수 있었다. 시험 세션은 앞 요청의
+의료진 범위가 남아 있어 드러나지 않았다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/services/console/watcher.py b/app/services/console/watcher.py
+index d805f4577..7a70a8e22 100644
+--- a/app/services/console/watcher.py
++++ b/app/services/console/watcher.py
+@@ -844,6 +844,7 @@ async def run() -> None:
+         minutes = settings.mediup_intake_poll_minutes_default
+         try:
+             async with async_session_maker() as db:
++                clinical_context.system(db)  # 감시 주기는 시스템 경로(12-22 PO)
+                 minutes = (await intake.applied(db, tenant)).poll_min
+                 await scan_once(db, tenant)
+         except asyncio.CancelledError:
+diff --git a/app/services/worker.py b/app/services/worker.py
+index 07a212098..ac66486d7 100644
+--- a/app/services/worker.py
++++ b/app/services/worker.py
+@@ -16,6 +16,7 @@
+ import contextlib
+ import logging
+ import time
++from collections.abc import AsyncIterator
+ from contextlib import suppress
+ from datetime import UTC, datetime, timedelta
+ from typing import Any
+@@ -31,6 +32,7 @@
+ from app.models.extractions import ExtractionStatus as S
+ from app.models.mediup import CaseDocument, DocumentReading, ExtractStatus
+ from app.services import (
++    clinical_context,
+     clock,
+     engine,
+     engine_cleanup,
+@@ -103,6 +105,18 @@ def _finished(extraction: Extraction, outcome: str, **fields: object) -> None:
+     )
+ 
+ 
++@contextlib.asynccontextmanager
++async def _system_session() -> AsyncIterator[AsyncSession]:
++    """사람 없이 서버가 돌리는 작업의 세션. 시스템 경로임을 밝힌다(12-22 PO)
++
++    범위를 정하지 않은 접수 조회 · 잠금은 0행이므로, 워커의 모든 주기(읽기, 첫 요약,
++    끊긴 접수 정리, 처리 작업, 엔진 사본 정리, 보존 기간 삭제)가 이 세션을 쓴다.
++    """
++    async with async_session_maker() as session:
++        clinical_context.system(session)
++        yield session
++
++
+ async def _submitted(
+     session: AsyncSession, extraction: Extraction, pages: int | None
+ ) -> None:
+@@ -569,7 +583,7 @@ def _inflight_ids(kind: str) -> set[int]:
+ 
+ async def _work(extraction_id: int) -> None:
+     try:
+-        async with async_session_maker() as session:
++        async with _system_session() as session:
+             row = await session.get(Extraction, extraction_id)
+             if row is None or row.status != S.QUEUED:
+                 return
+@@ -591,7 +605,7 @@ async def _renew_reading(reading_id: int, claim_id: str) -> None:
+     while True:
+         await asyncio.sleep(reading_queue.RENEW_SECONDS)
+         try:
+-            async with async_session_maker() as session:
++            async with _system_session() as session:
+                 if not await reading_queue.renew(session, reading_id, claim_id):
+                     return
+         except Exception:
+@@ -600,7 +614,7 @@ async def _renew_reading(reading_id: int, claim_id: str) -> None:
+ 
+ async def _work_reading(reading_id: int) -> None:
+     try:
+-        async with async_session_maker() as session:
++        async with _system_session() as session:
+             row = await reading_queue.claim(session, reading_id)
+             if row is None:
+                 return
+@@ -652,7 +666,7 @@ async def dispatch() -> list[asyncio.Task[None]]:
+     room = gate.capacity()
+     if room <= 0:
+         return []
+-    async with async_session_maker() as session:
++    async with _system_session() as session:
+         rows = await _queued(session, room, _inflight_ids(EXTRACTION))
+         reading_room = _reading_room(room - len(rows))
+         if reading_room:
+@@ -691,7 +705,7 @@ async def recover() -> None:
+     """
+     for attempt in range(1, RECOVER_TRIES + 1):
+         try:
+-            async with async_session_maker() as session:
++            async with _system_session() as session:
+                 for row in await _running(session):
+                     lifecycle.recovered(row)
+                     logger.info("재시작 복구: %s 를 다시 줄에 세운다", row.public_id)
+@@ -706,7 +720,7 @@ async def recover() -> None:
+         # 백업에서 되살린 DB 면 서비스를 열기 전에 삭제 원장을 다시 적용한다(03.04a)
+         from app.services.console import deletions
+ 
+-        async with async_session_maker() as session:
++        async with _system_session() as session:
+             reapplied = await deletions.replay(session, settings.mediup_console_tenant)
+         if reapplied:
+             logger.warning("삭제 원장 다시 적용: %d건", reapplied)
+@@ -724,7 +738,7 @@ async def mediup_passes(*, cleanup_now: bool = False) -> None:
+     global _cleaned_at
+     if not features.on():
+         return
+-    async with async_session_maker() as session:
++    async with _system_session() as session:
+         await revisions.initial_pass(session)
+     await console_jobs_pass()
+     await engine_copies_pass()
+@@ -733,7 +747,7 @@ async def mediup_passes(*, cleanup_now: bool = False) -> None:
+     )
+     if cleanup_now or due:
+         _cleaned_at = time.monotonic()
+-        async with async_session_maker() as session:
++        async with _system_session() as session:
+             await cleanup.run(session)
+         await retention_pass()
+ 
+@@ -745,21 +759,21 @@ async def console_jobs_pass() -> None:
+         return
+     from app.services.console import alerts, jobs
+ 
+-    async with async_session_maker() as session:
++    async with _system_session() as session:
+         await jobs.advance(session, tenant)
+     # 운영 알림 규칙(ADM 01.01 밤사이 처리 마감). 정한 간격마다 한 번
+-    async with async_session_maker() as session:
++    async with _system_session() as session:
+         await alerts.check_rules(session, tenant)
+     # ADM 05.04 저장 공간 · 처리 지연 · 엔진 장애 알림과 저장 공간 접수 제한(⑬)
+     from app.services.console import alert_rules
+ 
+-    async with async_session_maker() as session:
++    async with _system_session() as session:
+         await alert_rules.check(session, tenant)
+     # ADM 05.03 엔진 라이선스(GET /api/license/status). 10분마다, 라이선스 오류를 받으면
+     # 바로. valid false 면 새 접수 제한(LICENSE_EXPIRED), true 면 푼다
+     from app.services.console import licenses
+ 
+-    async with async_session_maker() as session:
++    async with _system_session() as session:
+         await licenses.poll(session, tenant)
+ 
+ 
+@@ -775,7 +789,7 @@ async def engine_copies_pass() -> None:
+     운영 알림(01.02)도 본다. 30초에 한 번.
+     """
+     global _copies_checked_at
+-    async with async_session_maker() as session:
++    async with _system_session() as session:
+         await engine_cleanup.advance(session)
+     tenant = settings.mediup_console_tenant
+     now = time.monotonic()
+@@ -788,17 +802,17 @@ async def engine_copies_pass() -> None:
+     from app.services.console import deletions
+ 
+     # 처리 직후 정리를 접수 건마다 감사 ENGINE_STORE_DELETED 로(Q-302). 30초에 한 번
+-    async with async_session_maker() as session:
++    async with _system_session() as session:
+         await engine_cleanup.audit_cases(session)
+ 
+     # 파기 API 의 '삭제 확인 중'(커밋 J). 운영콘솔을 켜지 않은 설치도 본다
+-    async with async_session_maker() as session:
++    async with _system_session() as session:
+         await deletions.recheck_purged(session)
+     if not tenant:
+         return
+-    async with async_session_maker() as session:
++    async with _system_session() as session:
+         await deletions.recheck_engine(session, tenant)
+-    async with async_session_maker() as session:
++    async with _system_session() as session:
+         await engine_cleanup.alert(session, tenant)
+ 
+ 
+@@ -810,18 +824,18 @@ async def retention_pass() -> None:
+     from app.services.console import approval_mode, approval_requests, deletions
+ 
+     # 유예가 끝난 2인 승인 끄기(ADM 03.10 ⑮)를 병원 설정 값에 옮긴다
+-    async with async_session_maker() as session:
++    async with _system_session() as session:
+         if await approval_mode.expire(session, tenant):
+             await session.commit()
+-    async with async_session_maker() as session:
++    async with _system_session() as session:
+         await deletions.run(session, tenant)
+     # 24시간이 지났거나 대상이 바뀐 승인 요청(ADM 02.04)
+-    async with async_session_maker() as session:
++    async with _system_session() as session:
+         if await approval_requests.sweep(session, tenant):
+             await session.commit()
+     from app.services.console import errors
+ 
+-    async with async_session_maker() as session:
++    async with _system_session() as session:
+         await errors.expire(session, tenant)
+ 
+ 
+@@ -861,7 +875,7 @@ def beat_age_seconds() -> float | None:
+ 
+ 
+ async def _log_heartbeat() -> None:
+-    async with async_session_maker() as session:
++    async with _system_session() as session:
+         queued, oldest = (
+             await session.execute(
+                 select(func.count(), func.min(Extraction.created_at)).where(
+diff --git a/tests/clinician/test_case_scope_system_jobs.py b/tests/clinician/test_case_scope_system_jobs.py
+new file mode 100644
+index 000000000..86adea031
+--- /dev/null
++++ b/tests/clinician/test_case_scope_system_jobs.py
+@@ -0,0 +1,75 @@
++"""사람 없이 서버가 돌리는 작업은 시스템 경로를 밝혀야 접수 건을 다룬다(12-22 PO)
++
++시험 세션은 앞 요청이 남긴 의료진 범위를 물고 있을 수 있다. 실제 워커 세션처럼
++범위를 지운 뒤 돌린다.
++"""
++
++import pytest
++from httpx import AsyncClient
++from sqlalchemy import delete, func, select
++from sqlalchemy.ext.asyncio import AsyncSession
++
++from app.models.mediup import SummaryRevision
++from app.services import clinical_context, worker
++from app.services.mediup import revisions
++from tests.clinician.cases_helpers import (
++    case_row,
++    confirm,
++    person,
++    read,
++    signed_in,
++    two_records,
++    upload,
++)
++from tests.console.conftest import (  # noqa: F401 — console_env 는 autouse
++    ORG,
++    console_env,
++)
++
++pytestmark = pytest.mark.asyncio
++
++
++async def _confirmed_case(client: AsyncClient, db: AsyncSession) -> int:
++    await person(db, "doc01", "김의료")
++    h = await signed_in(client, "doc01")
++    case = await upload(client, h, count=2)
++    await read(two_records())
++    await confirm(client, h, case)
++    case_id = (await case_row(db, case)).id
++    # 확인 요청이 만든 첫 판을 지워 첫 요약 주기(initial_pass)가 할 일을 남긴다
++    await db.execute(delete(SummaryRevision).where(SummaryRevision.case_id == case_id))
++    await db.commit()
++    return case_id
++
++
++async def _revisions(db: AsyncSession, case_id: int) -> int:
++    return int(
++        await db.scalar(select(func.count()).where(SummaryRevision.case_id == case_id))
++        or 0
++    )
++
++
++async def test_worker_sessions_declare_the_system_path() -> None:
++    async with worker._system_session() as session:
++        assert clinical_context.get(session).system
++
++
++async def test_first_summary_without_the_system_path_makes_nothing(
++    client: AsyncClient, db_session: AsyncSession
++) -> None:
++    """범위도 시스템 표시도 없는 세션의 첫 요약은 접수를 잠그지 못해 0건"""
++    case_id = await _confirmed_case(client, db_session)
++    clinical_context.clear(db_session)
++    assert await revisions.initial_pass(db_session) == 0
++    assert await _revisions(db_session, case_id) == 0
++
++
++async def test_first_summary_on_the_worker_session_is_made(
++    client: AsyncClient, db_session: AsyncSession
++) -> None:
++    """워커 세션(시스템 경로)의 첫 요약은 대상 접수를 처리한다"""
++    case_id = await _confirmed_case(client, db_session)
++    async with worker._system_session() as session:
++        assert await revisions.initial_pass(session) == 1
++    db_session.expire_all()
++    assert await _revisions(db_session, case_id) == 1

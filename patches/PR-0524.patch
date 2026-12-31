@@ -1,0 +1,2451 @@
+From f619cb13dc9a7d01865bb517555bd147a1ca0490 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 19:39:55 +0900
+Subject: [PATCH 1/7] =?UTF-8?q?docs:=20=EB=94=94=EC=9E=90=EC=9D=B8=20?=
+ =?UTF-8?q?=EA=B8=B0=EC=A4=80=20=ED=8C=8C=EC=9D=BC=20=EC=95=88=EB=82=B4(12?=
+ =?UTF-8?q?-18=20PO)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+
+# 공개본에서 뺀 파일: docs/design-sources.md (internal)
+
+From e259c20758c62f19199366ac42663bdc8970dd37 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 20:16:42 +0900
+Subject: [PATCH 2/7] =?UTF-8?q?fix(clinician):=20=EC=9A=94=EC=95=BD=201=20?=
+ =?UTF-8?q?=C2=B7=202=EC=A0=88=20=EC=9D=B4=EB=A6=84=EC=9D=84=20v2.1.0=20?=
+ =?UTF-8?q?=EC=99=80=EC=9D=B4=EC=96=B4=EC=97=90=20=EB=A7=9E=EC=B6=98?=
+ =?UTF-8?q?=EB=8B=A4(12-18=20PO)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+1절 '의뢰 사유와 의뢰 기관 소견', 2절 '원문에 기재된 향후 계획'. 스키마의
+표시용 값(x-display)만 바꾸고 추출 해시는 그대로다. 남은 옛 단계 문구도 정리.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/i18n/en.json b/app/i18n/en.json
+index 1acc98477..b3837f58d 100644
+--- a/app/i18n/en.json
++++ b/app/i18n/en.json
+@@ -4030,7 +4030,7 @@
+   "clinician.chat.example.plan": "Reason for referral and plan",
+   "clinician.chat.example.results_text": "List the recent test results by date",
+   "clinician.chat.example.medications_text": "Find the medication changes in the record",
+-  "clinician.chat.example.plan_text": "Tell me the referral purpose and the follow-up plan written in the record",
++  "clinician.chat.example.plan_text": "Tell me the referral reason and the future plan written in the record",
+   "clinician.chat.old_conversation": "This conversation used the result before reprocessing (AI result {old}). To ask about the current result (AI result {now}), select [New conversation with current result].",
+   "clinician.chat.old_conversation_at": "This conversation used the result before reprocessing (AI result {old}, {at}). To ask about the current result (AI result {now}), select [New conversation with current result].",
+   "clinician.chat.new_current": "New conversation with current result",
+diff --git a/app/i18n/ko.json b/app/i18n/ko.json
+index 68551872e..da61fa23d 100644
+--- a/app/i18n/ko.json
++++ b/app/i18n/ko.json
+@@ -3832,7 +3832,7 @@
+   "clinician.export.pane_foot": "파일에는 승인본 머리말과 출처 표기가 함께 들어갑니다.",
+   "clinician.export.pane_foot_file": "EMR에 옮겼는지는 MediUp이 확인하지 않습니다.",
+   "clinician.export.making_title": "파일을 만드는 중입니다",
+-  "clinician.export.making": "{n}초 지남. 다른 화면으로 가도 파일은 계속 만들어지며, 승인 완료 화면에서 상태를 볼 수 있습니다.",
++  "clinician.export.making": "{n}초 지남. 다른 화면으로 가도 파일은 계속 만들어지며, 승인본 화면에서 상태를 볼 수 있습니다.",
+   "clinician.export.make_failed": "파일을 만들지 못했습니다. 다시 시도해 주세요. 계속 실패하면 병원 전산 담당자에게 알려 주세요.",
+   "clinician.export.denied": "파일을 만들 수 없습니다. 권한이나 병원 설정이 바뀌었을 수 있습니다.",
+   "clinician.export.file_title": "승인본 파일",
+@@ -3932,7 +3932,7 @@
+   "clinician.chat.example.plan": "의뢰 사유와 향후 계획",
+   "clinician.chat.example.results_text": "최근 검사 결과를 날짜별로 정리해 줘",
+   "clinician.chat.example.medications_text": "기록에 나타난 투약 변경을 찾아 줘",
+-  "clinician.chat.example.plan_text": "의뢰 목적과 원문에 기재된 후속 계획을 알려 줘",
++  "clinician.chat.example.plan_text": "의뢰 사유와 원문에 기재된 향후 계획을 알려 줘",
+   "clinician.chat.old_conversation": "다시 처리 전 결과(AI 결과 {old})로 한 대화입니다. 현재 결과(AI 결과 {now})로 질문하려면 [현재 결과로 새 대화]를 눌러 주세요.",
+   "clinician.chat.old_conversation_at": "다시 처리 전 결과(AI 결과 {old}, {at})로 한 대화입니다. 현재 결과(AI 결과 {now})로 질문하려면 [현재 결과로 새 대화]를 눌러 주세요.",
+   "clinician.chat.new_current": "현재 결과로 새 대화",
+diff --git a/app/schemas/mediup/external_record.json b/app/schemas/mediup/external_record.json
+index 0183b74ef..3092bf706 100644
+--- a/app/schemas/mediup/external_record.json
++++ b/app/schemas/mediup/external_record.json
+@@ -247,16 +247,16 @@
+             "code": "42349-1",
+             "order": 1,
+             "title": {
+-              "ko": "의뢰 목적 및 기관 소견",
+-              "en": "Referral purpose and findings"
++              "ko": "의뢰 사유와 의뢰 기관 소견",
++              "en": "Referral reason and referring institution findings"
+             },
+             "item": {
+-              "ko": "의뢰 목적, 기관 소견",
+-              "en": "referral purpose or findings"
++              "ko": "의뢰 사유, 의뢰 기관 소견",
++              "en": "referral reason, referring institution findings"
+             },
+             "itemSubject": {
+-              "ko": "의뢰 목적이나 기관 소견이",
+-              "en": "referral purpose or findings"
++              "ko": "의뢰 사유나 의뢰 기관 소견이",
++              "en": "referral reason or referring institution findings"
+             },
+             "sources": [
+               "referral"
+@@ -268,16 +268,16 @@
+             "code": "18776-5",
+             "order": 2,
+             "title": {
+-              "ko": "원문에 기재된 후속 계획",
+-              "en": "Follow-up plan as recorded"
++              "ko": "원문에 기재된 향후 계획",
++              "en": "Future plan as recorded"
+             },
+             "item": {
+-              "ko": "후속 계획",
+-              "en": "follow-up plan"
++              "ko": "향후 계획",
++              "en": "future plan"
+             },
+             "itemSubject": {
+-              "ko": "후속 계획이",
+-              "en": "follow-up plan"
++              "ko": "향후 계획이",
++              "en": "future plan"
+             },
+             "sources": [
+               "plans"
+diff --git a/app/schemas/mediup/external_record_v1_1.json b/app/schemas/mediup/external_record_v1_1.json
+index 060ea986b..7e375bf4f 100644
+--- a/app/schemas/mediup/external_record_v1_1.json
++++ b/app/schemas/mediup/external_record_v1_1.json
+@@ -247,16 +247,16 @@
+             "code": "42349-1",
+             "order": 1,
+             "title": {
+-              "ko": "의뢰 목적 및 기관 소견",
+-              "en": "Referral purpose and findings"
++              "ko": "의뢰 사유와 의뢰 기관 소견",
++              "en": "Referral reason and referring institution findings"
+             },
+             "item": {
+-              "ko": "의뢰 목적, 기관 소견",
+-              "en": "referral purpose or findings"
++              "ko": "의뢰 사유, 의뢰 기관 소견",
++              "en": "referral reason, referring institution findings"
+             },
+             "itemSubject": {
+-              "ko": "의뢰 목적이나 기관 소견이",
+-              "en": "referral purpose or findings"
++              "ko": "의뢰 사유나 의뢰 기관 소견이",
++              "en": "referral reason or referring institution findings"
+             },
+             "sources": [
+               "referral"
+@@ -268,16 +268,16 @@
+             "code": "18776-5",
+             "order": 2,
+             "title": {
+-              "ko": "원문에 기재된 후속 계획",
+-              "en": "Follow-up plan as recorded"
++              "ko": "원문에 기재된 향후 계획",
++              "en": "Future plan as recorded"
+             },
+             "item": {
+-              "ko": "후속 계획",
+-              "en": "follow-up plan"
++              "ko": "향후 계획",
++              "en": "future plan"
+             },
+             "itemSubject": {
+-              "ko": "후속 계획이",
+-              "en": "follow-up plan"
++              "ko": "향후 계획이",
++              "en": "future plan"
+             },
+             "sources": [
+               "plans"
+diff --git a/app/static/js/clinician/approval.js b/app/static/js/clinician/approval.js
+index 5f1a8941d..03cbb64ff 100644
+--- a/app/static/js/clinician/approval.js
++++ b/app/static/js/clinician/approval.js
+@@ -32,7 +32,7 @@ export function mount(panel) {
+     view.ref = page.caseRef;
+     const query = new URLSearchParams(location.search);
+     view.seq = Number(query.get('seq')) || null;
+-    // ② 승인 완료 안내는 승인 직후 들어왔을 때만. 주소에서 지워 다시 들어오면 보이지 않게 한다
++    // ② 승인 안내는 승인 직후 들어왔을 때만. 주소에서 지워 다시 들어오면 보이지 않게 한다
+     view.just = query.get('just') === '1';
+     // 05.06 ⑬ 대화에서 [다시 검토하기]: 07.02 창을 바로 열고, 재개방 · 취소 뒤 그 대화로 돌아간다
+     view.reopenAsked = query.get('reopen') === '1';
+diff --git a/app/static/js/clinician/chat.js b/app/static/js/clinician/chat.js
+index c9348cf1f..4c5afc662 100644
+--- a/app/static/js/clinician/chat.js
++++ b/app/static/js/clinician/chat.js
+@@ -1,6 +1,6 @@
+ /**
+  * 05.01 ~ 05.07b 기록에 질문하기. 주소 /mediup/cases/{ref}/chat(?conversation= 은 05.05 에서 연 대화).
+- * 들어오는 곳: 사이드바 '묻기 > 기록에 질문하기'(요약을 먼저 열지 않아도 된다).
++ * 들어오는 곳: 사이드바 '질문 > 기록 질문'(요약을 먼저 열지 않아도 된다).
+  *
+  * 서버: GET /api/v1/clinician/cases/{ref}/chat(범위 줄 · 일시 중단 · 고른 대화, EVT-CLN-05.01),
+  * GET .../chat/conversations(05.05), POST .../chat/questions(같은 requestId 는 같은 질문),
+diff --git a/app/static/js/clinician/document.js b/app/static/js/clinician/document.js
+index 7523b5ddd..0ba3c47af 100644
+--- a/app/static/js/clinician/document.js
++++ b/app/static/js/clinician/document.js
+@@ -165,7 +165,7 @@ function drawExtract() {
+     const data = view.data;
+     const target = view.extract;
+     if (data.extract === 'empty' || !rows().length || rows().every((row) => row.empty)) {
+-        // 화면 D: 추출 항목 없음(서술형 문서, 모든 값이 빈 문서). '항목 추출 실패' 상태는 없다(12-16 PO)
++        // 화면 D: 추출 항목 없음(서술형 문서, 모든 값이 빈 문서). 실패 상태는 따로 두지 않는다(12-16 PO)
+         target.replaceChildren(notice({ tone: 'info', children: t('clinician.document.extract_empty') }));
+         return;
+     }
+diff --git a/app/static/js/clinician/review.js b/app/static/js/clinician/review.js
+index e4cb3cee5..14c6cce2b 100644
+--- a/app/static/js/clinician/review.js
++++ b/app/static/js/clinician/review.js
+@@ -1,6 +1,6 @@
+ /**
+  * 06.03 검토 초안, 06.03a 줄 수정, 06.04 저장 충돌, 06.04a 이동 전 미저장 확인,
+- * 06.05 승인 확인 대화상자, 06.06 승인 차단 · 해결 경로.
++ * 06.05 승인 대화상자, 06.06 승인 차단 · 해결 경로.
+  * 주소는 /mediup/cases/{ref}/review 하나다. 06.06 은 내용 영역만 바뀌고 브라우저 뒤로는 06.03 이다.
+  *
+  * 서버: GET · POST · PUT /api/v1/clinician/cases/{ref}/draft(API-CLN-DRAFT),
+@@ -915,7 +915,7 @@ function drawBlocked() {
+     view.main.replaceChildren(h('div', { class: 'cl-summary__scroll' }, text), bar);
+ }
+ 
+-/** 06.05 승인 확인 대화상자. 같은 requestId 로 한 번만 보낸다(응답을 놓치면 같은 값으로 결과를 다시 묻는다) */
++/** 06.05 승인 대화상자. 같은 requestId 로 한 번만 보낸다(응답을 놓치면 같은 값으로 결과를 다시 묻는다) */
+ function confirmApproval(check) {
+     const rid = requestId();
+     const parts = [];
+diff --git a/tests/mediup/test_compose.py b/tests/mediup/test_compose.py
+index 99a3cb298..6e21517e0 100644
+--- a/tests/mediup/test_compose.py
++++ b/tests/mediup/test_compose.py
+@@ -348,6 +348,6 @@ def test_stored_sections_are_shown_with_the_current_names_and_order() -> None:
+     shown = compose.present(old)
+ 
+     assert [s["sectionId"] for s in shown] == ["referral", "plan", "problems"]
+-    assert shown[1]["title"]["ko"] == "원문에 기재된 후속 계획"
++    assert shown[1]["title"]["ko"] == "원문에 기재된 향후 계획"
+     assert shown[1]["note"] == compose.PLAN_NOTE
+     assert old[0]["title"]["ko"] == "의뢰 사유"
+diff --git a/tests/mediup/test_gate_api.py b/tests/mediup/test_gate_api.py
+index 38dbc3f68..a1726401d 100644
+--- a/tests/mediup/test_gate_api.py
++++ b/tests/mediup/test_gate_api.py
+@@ -577,7 +577,7 @@ async def test_the_summary_shows_sections_in_the_spec_order_with_notes(
+         "allergies",
+         "results",
+     ]
+-    assert sections[0]["title"]["ko"] == "의뢰 목적 및 기관 소견"
++    assert sections[0]["title"]["ko"] == "의뢰 사유와 의뢰 기관 소견"
+     assert sections[5]["item"]["ko"] == "알레르기, 부작용"
+     notes = {s["sectionId"]: (s.get("note") or {}).get("ko") for s in sections}
+     assert notes["medications"] == "현재 복용 여부는 기록으로 확인되지 않습니다."
+
+
+From 3dfbdd708d39095f816284694baed5ce6d4d91db Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 20:26:13 +0900
+Subject: [PATCH 3/7] =?UTF-8?q?fix(clinician):=20=EC=82=AC=EC=9D=B4?=
+ =?UTF-8?q?=EB=93=9C=EB=B0=94=EB=A5=BC=20v2.1.0=2004.01=20=E2=91=A1=20?=
+ =?UTF-8?q?=C2=B7=20=E2=91=A3(12-18)=EC=97=90=20=EB=A7=9E=EC=B6=98?=
+ =?UTF-8?q?=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+묶음 제목 · 구분선 간격, 메뉴 40px 줄과 아이콘, 현재 화면 띠 색, 원문 건수와 ›,
+AI 요약 펼침 화살표(별도 버튼, 화면 묶음별 기본값), 1 ~ 7절 목차 안내선과 현재 절
+막대, 누른 절을 스크롤이 끝날 때까지 유지하는 위치 표시 규칙.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/i18n/en.json b/app/i18n/en.json
+index b3837f58d..7ab318d50 100644
+--- a/app/i18n/en.json
++++ b/app/i18n/en.json
+@@ -1258,6 +1258,8 @@
+   "clinician.nav.review": "Review",
+   "clinician.nav.review_draft": "Review draft",
+   "clinician.nav.before_writing": "Not started",
++  "clinician.nav.toc_expand": "Expand table of contents",
++  "clinician.nav.toc_collapse": "Collapse table of contents",
+   "clinician.source.open": "Open {doc} page {page}",
+   "clinician.error.ref": "Reference {ref}",
+   "clinician.error.copy_ref": "Copy reference",
+diff --git a/app/i18n/ko.json b/app/i18n/ko.json
+index da61fa23d..faa126f00 100644
+--- a/app/i18n/ko.json
++++ b/app/i18n/ko.json
+@@ -1160,6 +1160,8 @@
+   "clinician.nav.review": "검토",
+   "clinician.nav.review_draft": "검토 초안",
+   "clinician.nav.before_writing": "작성 전",
++  "clinician.nav.toc_expand": "목차 펼치기",
++  "clinician.nav.toc_collapse": "목차 접기",
+   "clinician.source.open": "{doc} {page}쪽 원문 열기",
+   "clinician.error.ref": "문의번호 {ref}",
+   "clinician.error.copy_ref": "문의번호 복사",
+diff --git a/app/static/css/clinician.css b/app/static/css/clinician.css
+index 3f6d18447..9e8fed665 100644
+--- a/app/static/css/clinician.css
++++ b/app/static/css/clinician.css
+@@ -262,34 +262,58 @@ p.meta-text { margin: 0; }
+ .cl-main__panel { min-height: 100%; background: var(--bg-primary); border-radius: var(--radius-lg); box-sizing: border-box; }
+ 
+ /* --- 공통 틀: 사이드바(MA/Sidebar). 의료진 작업 화면(04 ~ 08) ------------- */
+-.cl-sidebar { flex: none; width: var(--cl-sidebar-width); padding: 16px 12px; box-sizing: border-box; }
+-.cl-sidebar__group { display: flex; flex-direction: column; gap: 2px; margin: 0 0 32px; padding: 0; list-style: none; }
+-.cl-sidebar__group-title { padding: 0 8px; font: 500 var(--font-size-xs)/1.55 var(--cl-font); color: var(--text-neutral); }
++.cl-sidebar { flex: none; width: var(--cl-sidebar-width); padding: 19px 12px 16px; box-sizing: border-box; }
++.cl-sidebar__group { display: flex; flex-direction: column; gap: 0; margin: 0 0 14px; padding: 0; list-style: none; }
++.cl-sidebar__group + .cl-sidebar__group { border-top: 1px solid var(--border-strong); padding-top: 12px; }
++.cl-sidebar__group-title { padding: 0 8px; margin-bottom: 6px; font: 500 var(--font-size-xs)/1.55 var(--cl-font); color: var(--text-neutral-strong); letter-spacing: 0.04em; }
+ .cl-sidebar__item {
+-    display: flex; align-items: center; justify-content: space-between; gap: 4px;
+-    min-height: 36px; padding: 7px 8px; box-sizing: border-box; border-radius: var(--radius-lg);
+-    color: var(--cl-sidebar-foreground); font: 400 var(--font-size-md)/1.55 var(--cl-font); text-decoration: none;
++    display: flex; align-items: center; gap: 8px;
++    min-height: 40px; height: 40px; padding: 0 8px; box-sizing: border-box; border-radius: var(--radius-lg);
++    color: var(--text-primary); font: 500 var(--font-size-md)/1.55 var(--cl-font); text-decoration: none;
+ }
+ .cl-sidebar__item:hover { background: var(--bg-hover); }
+ /* 회색 바탕은 현재 위치 한 곳에만 */
+-.cl-sidebar__item[aria-current="page"] { background: var(--cl-sidebar-item-highlight); color: var(--text-primary); font-weight: 500; }
+-/* Open: 아래 목차에 현재 절이 있을 때의 [AI 요약]. 바탕 없이 굵은 글자만 */
+-.cl-sidebar__item--open { color: var(--text-primary); font-weight: 500; }
++.cl-sidebar__item[aria-current="page"] { background: var(--brand-primary-soft); color: var(--brand-primary-soft-fg); }
++.cl-sidebar__item[aria-current="page"] .cl-sidebar__sub,
++.cl-sidebar__item[aria-current="page"] .cl-sidebar__count,
++.cl-sidebar__item[aria-current="page"] .cl-sidebar__chev { color: var(--brand-primary-soft-fg); }
+ .cl-sidebar__item[aria-disabled="true"] { color: var(--text-disabled); cursor: default; }
+ .cl-sidebar__item[aria-disabled="true"]:hover { background: none; }
+-.cl-sidebar__label { display: flex; flex-direction: column; min-width: 0; }
+-.cl-sidebar__sub { font: 500 var(--font-size-xs)/1.55 var(--cl-font); color: var(--text-neutral-strong); }
+-.cl-sidebar__count { display: inline-flex; align-items: center; gap: 4px; color: var(--text-neutral); }
++.cl-sidebar__icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
++.cl-sidebar__label { display: flex; flex-direction: column; min-width: 0; flex: 1; }
++.cl-sidebar__item--has-sub { height: auto; min-height: 59px; padding-top: 9px; padding-bottom: 9px; }
++.cl-sidebar__sub { font: 400 var(--font-size-xs)/1.55 var(--cl-font); color: var(--text-neutral-strong); }
++.cl-sidebar__count { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font: 400 var(--font-size-sm)/1.55 var(--cl-font); color: var(--text-neutral-strong); }
++.cl-sidebar__chev { flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--text-neutral); font: 400 var(--font-size-lg)/1 var(--cl-font); width: 28px; height: 28px; }
++.cl-sidebar__row { display: flex; align-items: center; gap: 0; min-height: 40px; border-radius: var(--radius-lg); padding-right: 8px; box-sizing: border-box; }
++.cl-sidebar__row:hover { background: var(--bg-hover); }
++.cl-sidebar__row:has(.cl-sidebar__item[aria-current="page"]) { background: var(--brand-primary-soft); }
++.cl-sidebar__row:has(.cl-sidebar__item[aria-current="page"]) .cl-sidebar__toggle { color: var(--brand-primary-soft-fg); }
++.cl-sidebar__row > .cl-sidebar__item { flex: 1; min-width: 0; min-height: 40px; border-radius: var(--radius-lg); }
++.cl-sidebar__row > .cl-sidebar__item:hover { background: none; }
++.cl-sidebar__row > .cl-sidebar__item[aria-current="page"] { background: none; }
++.cl-sidebar__toggle {
++    flex: none; display: inline-flex; align-items: center; justify-content: center;
++    width: 28px; height: 28px; padding: 0; margin: 0; box-sizing: border-box;
++    border: 0; background: none; color: var(--text-neutral-strong); cursor: pointer;
++}
++.cl-sidebar__toggle:hover { background: none; }
++.cl-sidebar__toggle .cl-icon { transition: transform 150ms; }
++.cl-sidebar__toggle[aria-expanded="true"] .cl-icon { transform: rotate(180deg); }
+ 
+ /* 요약 목차 항목(MA/Summary TOC item)과 번호 표시(MA/Number badge) */
+-.cl-toc { display: flex; flex-direction: column; margin: 0; padding: 2px 0 12px 8px; list-style: none; }
++.cl-toc { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 6px 0 6px 16px; list-style: none;
++    background: linear-gradient(var(--border-hover), var(--border-hover)) no-repeat 15px 0 / 1px 100%; }
++.cl-toc[hidden] { display: none; }
+ .cl-toc__item {
+-    display: flex; align-items: flex-start; gap: 6px; padding: 8px 2px 8px 8px; box-sizing: border-box;
+-    border-left: 2px solid var(--border-strong); color: var(--text-neutral-strong);
++    display: flex; align-items: flex-start; gap: 6px; min-height: 40px; padding: 9px 2px 9px 8px; box-sizing: border-box;
++    color: var(--text-neutral-strong);
+     font: 400 var(--font-size-sm)/1.55 var(--cl-font); text-decoration: none;
+ }
+-.cl-toc__item:hover { background: var(--bg-hover-subtle); }
+-.cl-toc__item[aria-current="location"] { background: var(--cl-sidebar-item-highlight); border-left-color: var(--cl-border-selected); border-radius: 0 var(--radius-xs) var(--radius-xs) 0; color: var(--text-primary); font-weight: 500; }
++.cl-toc__item:hover { background: var(--bg-hover); }
++.cl-toc__item[aria-current="location"] { background: none; box-shadow: -1px 0 0 var(--brand-primary), inset 1px 0 0 var(--brand-primary); border-radius: 0; color: var(--brand-primary); font-weight: 500; }
++.cl-toc__item[aria-current="location"] .number-badge { background: var(--brand-primary); color: var(--cl-text-inverse); border-color: var(--brand-primary); }
++.cl-toc__item--not-found { color: var(--text-neutral); }
+ .cl-toc__item[aria-disabled="true"] { color: var(--text-disabled); cursor: default; }
+ .cl-toc__title { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+ .number-badge {
+@@ -298,7 +322,7 @@ p.meta-text { margin: 0; }
+     background: var(--cl-number-bg); color: var(--cl-text-inverse); font: 500 var(--font-size-2xs)/1 var(--cl-font-num);
+ }
+ .number-badge--empty { background: var(--bg-primary); border: 1.5px dashed var(--text-neutral); color: var(--text-neutral-strong); }
+-.number-badge--disabled { background: var(--bg-pressed); color: var(--text-neutral); }
++.number-badge--disabled { background: var(--bg-pressed); color: var(--text-disabled); border: 0; }
+ 
+ /* --- 미리보기 화면(/mediup/clinician/ui-preview, 개발용) ----------------- */
+ .cl-preview { display: flex; flex-direction: column; gap: 32px; padding: 24px; }
+diff --git a/app/static/js/clinician/case-frame.js b/app/static/js/clinician/case-frame.js
+index 8613b6bd5..626aac80d 100644
+--- a/app/static/js/clinician/case-frame.js
++++ b/app/static/js/clinician/case-frame.js
+@@ -137,6 +137,49 @@ function popCrumb() {
+ 
+ /* ------------------------------------------------------------ ② 작업 묶음 */
+ 
++const SIDEBAR_ICONS = Object.freeze({
++    files: '<path d="M20 7h-3a2 2 0 0 1-2-2V2"/><path d="M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z"/><path d="M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8"/>',
++    'message-circle-question': '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
++});
++
++function sidebarIcon(name, size = 16) {
++    if (Object.hasOwn(SIDEBAR_ICONS, name)) {
++        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
++        svg.setAttribute('class', size === 16 ? 'cl-icon' : `cl-icon cl-icon--${size}`);
++        svg.setAttribute('viewBox', '0 0 24 24');
++        svg.setAttribute('aria-hidden', 'true');
++        svg.setAttribute('focusable', 'false');
++        svg.innerHTML = SIDEBAR_ICONS[name];
++        return svg;
++    }
++    return icon(name, size);
++}
++
++const tocOpenState = new Map();
++
++function tocGroup(ref) {
++    const path = location.pathname;
++    const base = `/mediup/cases/${encodeURIComponent(ref)}`;
++    const tail = path.startsWith(base) ? path.slice(base.length) : path;
++    if (/^\/(chat|questions)(\/|$)/.test(tail)) return 'chat';
++    if (/^\/(review|approvals|compare|history|reprocess|print|export)(\/|$)/.test(tail)) return 'review';
++    if (/^\/failures(\/|$)/.test(tail)) return 'source-detail';
++    if (/^\/documents\/.+/.test(tail)) return 'source-detail';
++    return 'summary-view';
++}
++
++function isTocOpen(ref) {
++    const group = tocGroup(ref);
++    const key = ref + '\0' + group;
++    if (tocOpenState.has(key)) return tocOpenState.get(key);
++    return group === 'summary-view';
++}
++
++function setTocOpen(ref, open) {
++    const group = tocGroup(ref);
++    tocOpenState.set(ref + '\0' + group, open);
++}
++
+ /**
+  * sidebar({ ref, current, summaryState, summarySub, toc, documents, chat, chatReady, review })
+  * toc: [{ id, no, title, notFound, failed, disabled }]. review: { draft, approval } 또는 null(숨김)
+@@ -148,35 +191,74 @@ export function sidebar(props) {
+         nav = h('nav', { class: 'cl-sidebar', id: 'cl-sidebar', 'aria-label': t('clinician.nav.label') });
+         document.getElementById('cl-main')?.before(nav);
+     }
++    const open = isTocOpen(ref);
++    const onSummaryPage = current === 'summary';
+     const tocList = h('ol', { class: 'cl-toc', id: 'cl-toc' });
++    if (!open || !toc.length) tocList.hidden = true;
+     for (const entry of toc) {
+-        const number = h('span', { class: entry.disabled ? 'number-badge number-badge--disabled' : entry.notFound ? 'number-badge number-badge--empty' : 'number-badge' }, String(entry.no));
++        const badgeClass = entry.disabled ? 'number-badge number-badge--disabled' : entry.notFound ? 'number-badge number-badge--empty' : 'number-badge';
++        const number = h('span', { class: badgeClass, 'aria-hidden': 'true' }, String(entry.no));
+         const title = h('span', { class: 'cl-toc__title' }, entry.title,
+             entry.notFound && !entry.disabled ? statusBadge({ tone: 'neutral', children: t('clinician.summary.not_found_badge') }) : null,
+             entry.failed && !entry.disabled ? statusBadge({ tone: 'error', children: t('clinician.summary.section_failed_badge') }) : null);
++        const itemClass = ['cl-toc__item', entry.notFound && !entry.disabled ? 'cl-toc__item--not-found' : ''].filter(Boolean).join(' ');
++        const href = onSummaryPage ? `#${entry.id}` : `${casePath(ref, '/summary')}#${entry.id}`;
+         const item = entry.disabled
+-            ? h('span', { class: 'cl-toc__item', 'aria-disabled': 'true' }, number, title)
+-            : h('a', { class: 'cl-toc__item', href: `#${entry.id}`, dataset: { section: entry.id } }, number, title);
++            ? h('span', { class: itemClass, 'aria-disabled': 'true' }, number, title)
++            : h('a', { class: itemClass, href, dataset: { section: entry.id } }, number, title);
+         tocList.append(h('li', {}, item));
+     }
+-    const summaryItem = h('a', {
+-        class: 'cl-sidebar__item',
++
++    const summaryLink = h('a', {
++        class: 'cl-sidebar__item' + (summarySub ? ' cl-sidebar__item--has-sub' : ''),
+         href: casePath(ref, '/summary'),
+         'aria-current': current === 'summary' ? 'page' : undefined,
+-    }, h('span', { class: 'cl-sidebar__label' }, t('clinician.nav.ai_summary'),
++    }, sidebarIcon('file-text'), h('span', { class: 'cl-sidebar__label' }, t('clinician.nav.ai_summary'),
+         summarySub ? h('span', { class: 'cl-sidebar__sub' }, summarySub) : null));
++    summaryLink.addEventListener('click', () => { if (toc.length) setTocOpen(ref, true); });
++
++    const summaryRowChildren = [summaryLink];
++    if (toc.length) {
++        const toggle = h('button', {
++            type: 'button',
++            class: 'cl-sidebar__toggle',
++            'aria-expanded': open ? 'true' : 'false',
++            'aria-label': t(open ? 'clinician.nav.toc_collapse' : 'clinician.nav.toc_expand'),
++            'aria-controls': 'cl-toc',
++        }, icon('chevron-down'));
++        toggle.addEventListener('click', (event) => {
++            event.preventDefault();
++            event.stopPropagation();
++            const next = toggle.getAttribute('aria-expanded') !== 'true';
++            setTocOpen(ref, next);
++            toggle.setAttribute('aria-expanded', next ? 'true' : 'false');
++            toggle.setAttribute('aria-label', t(next ? 'clinician.nav.toc_collapse' : 'clinician.nav.toc_expand'));
++            tocList.hidden = !next;
++        });
++        summaryRowChildren.push(toggle);
++    }
++    const summaryRow = h('div', { class: 'cl-sidebar__row' }, ...summaryRowChildren);
++
+     const groups = [
+         h('ul', { class: 'cl-sidebar__group', 'aria-labelledby': 'cl-nav-read' },
+             h('li', { class: 'cl-sidebar__group-title', id: 'cl-nav-read' }, t('clinician.nav.read')),
+-            h('li', {}, summaryItem, toc.length ? tocList : null),
+-            documents === null || documents === undefined ? null : h('li', {}, h('a', { class: 'cl-sidebar__item', href: casePath(ref, '/documents'), 'aria-current': current === 'documents' ? 'page' : undefined },
+-                h('span', {}, t('clinician.nav.documents')),
+-                h('span', { class: 'cl-sidebar__count' }, t('clinician.nav.document_count', { n: documents }), icon('chevron-right'))))),
++            h('li', {}, summaryRow, toc.length ? tocList : null),
++            documents === null || documents === undefined ? null : h('li', {}, h('a', {
++                class: 'cl-sidebar__item',
++                href: casePath(ref, '/documents'),
++                'aria-current': current === 'documents' ? 'page' : undefined,
++            },
++                sidebarIcon('files'),
++                h('span', { class: 'cl-sidebar__label' }, t('clinician.nav.documents')),
++                h('span', { class: 'cl-sidebar__count' }, t('clinician.nav.document_count', { n: documents })),
++                h('span', { class: 'cl-sidebar__chev', 'aria-hidden': 'true' }, '\u203a')))),
+     ];
+     if (chat) {
+         const ask = chatReady
+-            ? h('a', { class: 'cl-sidebar__item', href: casePath(ref, '/chat'), 'aria-current': current === 'chat' ? 'page' : undefined }, t('clinician.nav.record_chat'))
+-            : h('span', { class: 'cl-sidebar__item', 'aria-disabled': 'true' }, t('clinician.nav.record_chat'));
++            ? h('a', { class: 'cl-sidebar__item', href: casePath(ref, '/chat'), 'aria-current': current === 'chat' ? 'page' : undefined },
++                sidebarIcon('message-circle-question'), h('span', { class: 'cl-sidebar__label' }, t('clinician.nav.record_chat')))
++            : h('span', { class: 'cl-sidebar__item', 'aria-disabled': 'true' },
++                sidebarIcon('message-circle-question'), h('span', { class: 'cl-sidebar__label' }, t('clinician.nav.record_chat')));
+         groups.push(h('ul', { class: 'cl-sidebar__group', 'aria-labelledby': 'cl-nav-ask', dataset: { group: 'ask' } },
+             h('li', { class: 'cl-sidebar__group-title', id: 'cl-nav-ask' }, t('clinician.nav.ask')),
+             h('li', {}, ask)));
+@@ -193,19 +275,22 @@ export function sidebar(props) {
+ /** ⑤ 검토 묶음: 승인본 전 '검토 초안'(작성 전 · 작성 중 | 저장 시각) → 06.03, 승인본 → 06.07 */
+ function reviewItem(ref, review, here = false) {
+     if (review.disabled) {
+-        return h('span', { class: 'cl-sidebar__item', 'aria-disabled': 'true' },
++        return h('span', { class: 'cl-sidebar__item cl-sidebar__item--has-sub', 'aria-disabled': 'true' },
++            sidebarIcon('pencil'),
+             h('span', { class: 'cl-sidebar__label' }, t('clinician.nav.review_draft'),
+                 h('span', { class: 'cl-sidebar__sub' }, t('clinician.nav.before_writing'))));
+     }
+     if (review.approval) {
+-        return h('a', { class: 'cl-sidebar__item', href: casePath(ref, '/approvals'), 'aria-current': here ? 'page' : undefined },
++        return h('a', { class: 'cl-sidebar__item cl-sidebar__item--has-sub', href: casePath(ref, '/approvals'), 'aria-current': here ? 'page' : undefined },
++            sidebarIcon('check'),
+             h('span', { class: 'cl-sidebar__label' }, t('clinician.summary.approved_nav'),
+                 h('span', { class: 'cl-sidebar__sub' }, stamp(review.approval.approvedAt))));
+     }
+     const sub = review.draft
+         ? t('clinician.summary.draft_writing', { at: stamp(review.draft.savedAt) })
+         : t('clinician.nav.before_writing');
+-    return h('a', { class: 'cl-sidebar__item', href: casePath(ref, '/review'), 'aria-current': here ? 'page' : undefined },
++    return h('a', { class: 'cl-sidebar__item cl-sidebar__item--has-sub', href: casePath(ref, '/review'), 'aria-current': here ? 'page' : undefined },
++        sidebarIcon('pencil'),
+         h('span', { class: 'cl-sidebar__label' }, t('clinician.nav.review_draft'),
+             h('span', { class: 'cl-sidebar__sub' }, sub)));
+ }
+diff --git a/app/static/js/clinician/summary.js b/app/static/js/clinician/summary.js
+index 2d899b595..7a7e342ca 100644
+--- a/app/static/js/clinician/summary.js
++++ b/app/static/js/clinician/summary.js
+@@ -135,6 +135,14 @@ function showDocuments(data) {
+     const nav = document.getElementById('cl-sidebar');
+     nav?.querySelector('[aria-current="page"]')?.removeAttribute('aria-current');
+     nav?.querySelector(`a[href^="${casePath(view.ref, '/documents')}"]`)?.setAttribute('aria-current', 'page');
++    // 04.07: 띠는 '원문'으로, 목차 현재 막대는 없고 절 링크는 요약 화면으로 이동
++    const toc = nav?.querySelector('#cl-toc');
++    if (toc) {
++        for (const item of toc.querySelectorAll('[aria-current="location"]')) item.removeAttribute('aria-current');
++        for (const link of toc.querySelectorAll('a[data-section]')) {
++            link.setAttribute('href', `${casePath(view.ref, '/summary')}#${link.dataset.section}`);
++        }
++    }
+     if (view.docs) return;
+     const center = data.status !== 'READY' && data.status !== 'PROCESSING';
+     if (center) {
+@@ -869,20 +877,49 @@ function wireToc(chat) {
+     toc.addEventListener('click', (event) => {
+         const link = event.target.closest('a[data-section]');
+         if (!link) return;
+-        event.preventDefault();
+         const id = link.dataset.section;
++        const section = document.getElementById(id);
++        if (!section) return;
++        event.preventDefault();
+         for (const other of toc.querySelectorAll('[aria-current]')) other.removeAttribute('aria-current');
+         link.setAttribute('aria-current', 'location');
+-        const section = document.getElementById(id);
+-        section?.scrollIntoView({ block: 'start', behavior: 'smooth' });
++        // 누른 절을 바로 현재로 표시하고, 스크롤 이동이 끝날 때까지 위치 추적을 멈춘다
++        lockTocUntilScrollEnds(id);
++        section.scrollIntoView({ block: 'start', behavior: 'smooth' });
+         document.getElementById(`${id}-title`)?.focus({ preventScroll: true });
+         history.replaceState(history.state, '', `#${id}`);
+         record('TOC_NAVIGATE', { section: Number(id.slice(4)) });
+     });
+ }
+ 
++let tocLock = null;
++
++function lockTocUntilScrollEnds(id) {
++    if (tocLock?.release) tocLock.release();
++    view.tocSticky = id;
++    const cards = [...view.main.querySelectorAll('.cl-section')];
++    const scroller = cards[0] ? scrollerOf(cards[0]) : document.scrollingElement;
++    const target = scroller === document.scrollingElement ? window : scroller;
++    let stillTimer = 0;
++    const release = () => {
++        clearTimeout(stillTimer);
++        target.removeEventListener('scrollend', release);
++        target.removeEventListener('scroll', onScroll);
++        if (tocLock?.release === release) tocLock = null;
++    };
++    const onScroll = () => {
++        clearTimeout(stillTimer);
++        stillTimer = setTimeout(release, 180);
++    };
++    tocLock = { id, release };
++    target.addEventListener('scrollend', release, { once: true });
++    target.addEventListener('scroll', onScroll, { passive: true });
++    stillTimer = setTimeout(release, 220);
++}
++
+ /** 04.01a ① 현재 절 강조: 읽는 자리를 따라 목차의 현재 절을 바꾼다(목록 순서는 그대로).
+- *  읽는 칸 위 40% 안에 머리가 들어온 마지막 절, 끝까지 내리면 마지막 절 */
++ *  절 제목이 화면 위쪽 30% 안에 들어올 때만 현재로 바꾼다. 끝까지 스크롤해도
++ *  위로 못 올라오는 마지막 절들은 누른 절을 유지한다. */
+ function spyToc() {
+     const toc = document.getElementById('cl-toc');
+     const cards = [...view.main.querySelectorAll('.cl-section')];
+@@ -892,11 +929,26 @@ function spyToc() {
+     let frame = 0;
+     const update = () => {
+         frame = 0;
++        if (tocLock) return;
+         const box = scroller === document.scrollingElement ? { top: 0, height: window.innerHeight } : scroller.getBoundingClientRect();
+-        const line = box.top + box.height * 0.4;
+-        const bottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+-        let top = bottom ? cards[cards.length - 1] : null;
+-        if (!top) for (const card of cards) if (card.getBoundingClientRect().top <= line) top = card;
++        const line = box.top + box.height * 0.3;
++        let top = null;
++        for (const card of cards) if (card.getBoundingClientRect().top <= line) top = card;
++        // 끝까지 스크롤해도 위로 못 올라오는 마지막 절은 누른 절을 유지
++        if (view.tocSticky) {
++            const sticky = document.getElementById(view.tocSticky);
++            if (sticky) {
++                const stickyTop = sticky.getBoundingClientRect().top;
++                const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
++                if (stickyTop <= line) {
++                    view.tocSticky = null;
++                } else if (atBottom) {
++                    top = sticky;
++                }
++            } else {
++                view.tocSticky = null;
++            }
++        }
+         if (!top) return;
+         const link = toc.querySelector(`a[data-section="${top.id}"]`);
+         if (!link || link.getAttribute('aria-current') === 'location') return;
+diff --git a/tests/e2e/test_clinician_bundle4.py b/tests/e2e/test_clinician_bundle4.py
+index 4dfd02e6e..c79bb2fc6 100644
+--- a/tests/e2e/test_clinician_bundle4.py
++++ b/tests/e2e/test_clinician_bundle4.py
+@@ -190,20 +190,57 @@ def test_0401a_current_section_follows_scrolling(page: Page) -> None:
+     open_summary(page, "ready")
+     expect(page.locator(".cl-section").first).to_be_visible()
+     titles = page.locator("#cl-toc a").all_inner_texts()
+-    page.locator(".cl-section").last.scroll_into_view_if_needed()
+-    page.locator(".cl-section").last.evaluate("n => n.scrollIntoView({block: 'start'})")
+-    last = page.locator("#cl-toc a").last
+-    expect(last).to_have_attribute("aria-current", "location")
++    # 절 제목이 화면 위쪽 30% 안에 들어오면 현재 절로 바뀐다
++    page.locator(".cl-section").nth(3).evaluate(
++        "n => n.scrollIntoView({block: 'start'})"
++    )
++    fourth = page.locator("#cl-toc a").nth(3)
++    expect(fourth).to_have_attribute("aria-current", "location")
+     page.locator(".cl-section").first.evaluate(
+         "n => n.scrollIntoView({block: 'start'})"
+     )
+     expect(page.locator("#cl-toc a").first).to_have_attribute(
+         "aria-current", "location"
+     )
+-    expect(last).not_to_have_attribute("aria-current", "location")
++    expect(fourth).not_to_have_attribute("aria-current", "location")
+     assert page.locator("#cl-toc a").all_inner_texts() == titles
+ 
+ 
++def test_summary_toc_toggle_expands_and_collapses(page: Page) -> None:
++    """04.01a: 화살표는 펼침/접힘만, AI 요약 글자는 요약으로 이동한다"""
++    sign_in(page)
++    open_summary(page, "ready")
++    toggle = page.locator(".cl-sidebar__toggle")
++    toc = page.locator("#cl-toc")
++    expect(toggle).to_have_attribute("aria-expanded", "true")
++    expect(toggle).to_have_attribute("aria-label", "목차 접기")
++    expect(toc).to_be_visible()
++    toggle.click()
++    expect(toggle).to_have_attribute("aria-expanded", "false")
++    expect(toggle).to_have_attribute("aria-label", "목차 펼치기")
++    expect(toc).to_be_hidden()
++    expect(page).to_have_url(re.compile(r"/summary$"))
++    toggle.click()
++    expect(toggle).to_have_attribute("aria-expanded", "true")
++    expect(toc).to_be_visible()
++    summary_link = page.locator(
++        ".cl-sidebar__row .cl-sidebar__item", has_text="AI 요약"
++    )
++    expect(summary_link).to_have_attribute("href", re.compile(r"/summary"))
++
++
++def test_toc_clicked_last_section_stays_current(page: Page) -> None:
++    """04.01a: 마지막 절은 위로 못 올라와도 누른 절 표시를 유지한다"""
++    sign_in(page)
++    page.set_viewport_size({"width": 1440, "height": 500})
++    open_summary(page, "ready")
++    last = page.locator("#cl-toc a").last
++    last.click()
++    expect(last).to_have_attribute("aria-current", "location")
++    page.wait_for_timeout(400)
++    expect(last).to_have_attribute("aria-current", "location")
++
++
+ def test_chat_off_hides_the_ask_group_and_buttons(page: Page) -> None:
+     """화면 G: 질문 미사용 병원은 묻기 묶음 · [이 내용으로 질문] · 입력줄을 숨김"""
+     sign_in(page)
+
+
+From bfa944b9056e95ea71f115ea2eeb1d770085e6c7 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 20:44:35 +0900
+Subject: [PATCH 4/7] =?UTF-8?q?fix(clinician):=2003.02=20=EB=8B=B4?=
+ =?UTF-8?q?=EB=8B=B9=20=EC=9D=98=EB=A3=8C=EC=A7=84=EC=9D=84=20=ED=95=9C=20?=
+ =?UTF-8?q?=EC=B9=B8=20=EA=B2=80=EC=83=89=20=EC=84=A0=ED=83=9D=EC=9C=BC?=
+ =?UTF-8?q?=EB=A1=9C,=2004.07=20=EC=9B=90=EB=AC=B8=20=EC=B9=B8=20=EC=8B=9C?=
+ =?UTF-8?q?=EC=9E=91=EC=84=A0=EC=9D=84=2024px=EB=A1=9C=20=EB=A7=9E?=
+ =?UTF-8?q?=EC=B6=98=EB=8B=A4(12-18=20PO)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+담당 의료진은 role=combobox 한 칸(폭 309 · 높이 44, '이름 | 진료과'). 의료진 본인 접수는
+본인이 기본값, 문서접수 계정은 기본값 없음. 원문 목록 칸은 머리 · 안내 · 검색 · 칩 ·
+기간 줄 · 목록 안내를 안쪽 24px로 맞추고 문서 표 영역만 스크롤한다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/static/css/clinician.css b/app/static/css/clinician.css
+index 9e8fed665..f367a7f0c 100644
+--- a/app/static/css/clinician.css
++++ b/app/static/css/clinician.css
+@@ -503,6 +503,20 @@ p.meta-text { margin: 0; }
+ .cl-intake__field[hidden] { display: none; }
+ .cl-intake__field .field__input { height: 40px; }
+ .cl-intake__field .field__hint { margin: 0; word-break: keep-all; overflow-wrap: break-word; }
++/* ③ ② 담당 의료진: 검색 입력칸과 선택 상자를 하나의 칸(role=combobox)으로. 폭 309, 높이 44, 모서리 8(--radius-lg 계열) */
++.cl-intake__combobox { position: relative; width: 309px; height: 44px; }
++.cl-intake__combobox .field__input { width: 100%; height: 44px; border-radius: var(--radius-lg); }
++.cl-intake__combobox .cl-icon { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; pointer-events: none; }
++/* 콤보박스 목록: 입력하면 좁혀진 목록을 보여준다 */
++.cl-intake__assignee-list {
++    position: absolute; top: 46px; left: 0; z-index: 30; width: 100%; max-height: 220px; overflow-y: auto;
++    margin: 0; padding: 4px 0; list-style: none;
++    border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg-primary);
++    box-shadow: var(--cl-shadow-md);
++}
++.cl-intake__assignee-list [role="option"] { padding: 8px 12px; cursor: pointer; }
++.cl-intake__assignee-list [role="option"]:hover { background: var(--bg-hover-subtle); }
++.cl-intake__assignee-list [role="option"]:focus-visible { background: var(--bg-hover-subtle); outline: none; box-shadow: var(--focus-ring); }
+ .cl-intake__field-error { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+ .cl-intake__field-error:empty { display: none; }
+ .cl-intake__zone { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 24px; background: var(--bg-hover-subtle); border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); text-align: center; }
+@@ -714,6 +728,19 @@ p.meta-text { margin: 0; }
+ .cl-failures__actions:empty { display: none; }
+ .cl-failures > .meta-text { margin: 0; text-align: right; }
+ 
++/* 04.07 문서 목록 오른쪽 칸: 머리 · 안내 문구 · 검색 · 칩 · 기간 줄의 왼쪽 시작선을 하나로 24px */
++.cl-pane.cl-docs .cl-pane__head { padding-left: 24px; }
++.cl-pane.cl-docs > .meta-text { padding-left: 24px; }
++.cl-pane.cl-docs .cl-docs__tools { padding-left: 24px; }
++
++/* 04.07 문서 목록 오른쪽 칸: 스크롤 영역이 겹치면 문서 표(results) 영역 하나만 스크롤 */
++.cl-pane.cl-docs { overflow: hidden; }
++
++/* 공통(이 두 화면에서 쓰는 클래스에만): textarea · input · select · button 은 font: inherit */
++.cl-intake input, .cl-intake textarea, .cl-intake select, .cl-intake button,
++.cl-docs input, .cl-docs textarea, .cl-docs select, .cl-docs button { font: inherit; }
++.cl-intake input::placeholder, .cl-docs input::placeholder { color: var(--text-neutral); }
++
+ /* 04.07 문서 목록 */
+ .cl-docs { display: flex; flex-direction: column; min-height: 0; }
+ .cl-docs--center { gap: 12px; }
+@@ -736,7 +763,7 @@ p.meta-text { margin: 0; }
+ .cl-docs__file--muted { color: var(--text-neutral-strong); }
+ .cl-pane__row--focus { background: var(--bg-hover-subtle); }
+ .cl-docs__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+-.cl-docs__foot { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0; padding: 12px 16px; border-top: 1px solid var(--cl-border-divider); font: 400 var(--font-size-xs)/1.55 var(--cl-font); color: var(--text-neutral-strong); word-break: keep-all; overflow-wrap: break-word; }
++.cl-docs__foot { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0; padding: 12px 24px; border-top: 1px solid var(--cl-border-divider); font: 400 var(--font-size-xs)/1.55 var(--cl-font); color: var(--text-neutral-strong); word-break: keep-all; overflow-wrap: break-word; }
+ .cl-docs__foot[hidden] { display: none; }
+ .cl-docs--center .cl-docs__foot { padding: 12px 0 0; border-top: 0; }
+ .cl-docs__foot-text { margin: 0; }
+@@ -760,7 +787,7 @@ p.meta-text { margin: 0; }
+ .cl-type-guide__table .cl-type-guide__use { text-align: right; white-space: nowrap; font-weight: 500; }
+ .cl-type-guide__table thead .cl-type-guide__use { font-weight: 400; }
+ 
+-.cl-docs__notes { display: flex; flex-direction: column; gap: 8px; padding: 0 16px 8px; }
++.cl-docs__notes { display: flex; flex-direction: column; gap: 8px; padding: 0 24px 8px; }
+ .cl-docs__notes:empty { display: none; }
+ .cl-docs--center .cl-docs__notes { padding: 0; }
+ /* 12-16 PO 7: 처리가 끝난 문서 안내(목록 위) */
+diff --git a/app/static/js/clinician/intake.js b/app/static/js/clinician/intake.js
+index 04c1228fe..896ee6641 100644
+--- a/app/static/js/clinician/intake.js
++++ b/app/static/js/clinician/intake.js
+@@ -84,7 +84,7 @@ async function start() {
+         return;
+     }
+     Object.assign(view, {
+-        setup: result.data, files: [], folders: [], bulk: false, assignee: '', assignees: null,
++        setup: result.data, files: [], folders: [], bulk: false, assignee: '', assignees: null, assigneeQuery: '',
+         request: requestId(), replaces: query().get('replaces'), deleteReplaced: query().get('deleteReplaced') === '1',
+         replaceReason: query().get('reason') || 'DOCUMENTS_CHANGED', replaceNo: query().get('replacesNo'),
+     });
+@@ -117,18 +117,27 @@ function drawForm() {
+     view.limitBox = h('div', { class: 'cl-intake__limit' });
+     const fields = [];
+     if (s.assignee.mode === 'choose') {
+-        view.assigneeSelect = h('select', { class: 'field__input', id: 'cl-intake-assignee', 'aria-describedby': 'cl-intake-assignee-help' });
+-        view.assigneeSelect.addEventListener('change', () => { view.assignee = view.assigneeSelect.value; refresh(); });
+-        view.assigneeError = h('div', { class: 'cl-intake__field-error' });
+-        // ② 이름 검색: 받아 둔 목록을 이름 · 진료과로 좁힌다(고른 값은 남긴다)
+-        view.assigneeSearch = h('input', {
+-            class: 'field__input cl-intake__search', id: 'cl-intake-assignee-search', type: 'search', maxlength: '40',
++        // ② 이름 · 진료과로 좁혀 고르는 검색 선택: 검색 입력칸과 선택 상자를 하나의 칸(role=combobox)으로
++        view.assigneeCombo = h('input', {
++            class: 'field__input', id: 'cl-intake-assignee', type: 'text',
++            role: 'combobox', 'aria-expanded': 'false', 'aria-haspopup': 'listbox', 'aria-autocomplete': 'list',
++            'aria-controls': 'cl-intake-assignee-listbox', 'aria-describedby': 'cl-intake-assignee-help',
++            autocomplete: 'off',
+             placeholder: t('clinician.intake.assignee_search'), 'aria-label': t('clinician.intake.assignee_search'),
+         });
+-        view.assigneeSearch.addEventListener('input', fillAssignees);
+-        const box = field(t(view.bulk ? 'clinician.intake.assignee_bulk' : 'clinician.intake.assignee'), view.assigneeSelect, t('clinician.intake.assignee_help'), 'cl-intake-assignee');
++        view.assigneeCombo.addEventListener('input', onAssigneeInput);
++        view.assigneeCombo.addEventListener('focus', () => { view.assigneeQuery = ''; openAssigneeList(); view.assigneeCombo.select(); });
++        view.assigneeCombo.addEventListener('keydown', onAssigneeKeydown);
++        view.assigneeCombo.addEventListener('blur', onAssigneeBlur);
++        view.assigneeError = h('div', { class: 'cl-intake__field-error' });
++        // 콤보박스 목록: 입력하면 목록이 좁혀지고, 골라서 정한다. 고른 값은 목록에 남긴다
++        view.assigneeListbox = h('ul', { id: 'cl-intake-assignee-listbox', role: 'listbox', class: 'cl-intake__assignee-list' });
++        view.assigneeListbox.hidden = true;
++        const combo = h('div', { class: 'cl-intake__combobox' },
++            view.assigneeCombo, icon('chevron-down', 16), view.assigneeListbox);
++        view.assigneeBox = combo;
++        const box = field(t(view.bulk ? 'clinician.intake.assignee_bulk' : 'clinician.intake.assignee'), combo, t('clinician.intake.assignee_help'), 'cl-intake-assignee');
+         box.append(view.assigneeError);
+-        box.insertBefore(view.assigneeSearch, view.assigneeSelect);
+         view.assigneeLabel = box.querySelector('label');
+         view.assigneeHelp = box.querySelector('.field__hint');
+         fields.push(box);
+@@ -247,38 +256,143 @@ async function dropped(transfer) {
+ 
+ async function loadAssignees() {
+     view.assigneeError.replaceChildren();
+-    view.assigneeSelect.replaceChildren(h('option', { value: '' }, t('clinician.intake.assignee_placeholder')));
+-    view.assigneeSelect.disabled = true;
++    view.assigneeListbox.replaceChildren();
++    view.assignees = null;
+     const result = await api(`${API}/assignees`);
+     if (handleAuthFailure(result)) return;
+-    view.assigneeSelect.disabled = false;
+     if (!result.ok) {
+-        view.assignees = null;
+-        view.assigneeSelect.setAttribute('aria-invalid', 'true');
++        view.assigneeCombo.setAttribute('aria-invalid', 'true');
+         const message = h('p', { class: 'field__error', role: 'alert' }, t('clinician.intake.assignee_error'));
+         const retry = button({ variant: 'secondary', size: 'xs', label: t('clinician.action.retry'), onClick: loadAssignees });
+         view.assigneeError.replaceChildren(message, retry);
+         refresh();
+         return;
+     }
+-    view.assigneeSelect.removeAttribute('aria-invalid');
++    view.assigneeCombo.removeAttribute('aria-invalid');
+     view.assignees = result.data.items;
+     // 의료진 본인 접수는 본인이 기본값(변경 가능), 문서접수는 기본값 없음
+     const me = view.setup.assignee.me;
+     if (me && view.assignees.some((p) => p.ref === me.ref) && !view.assignee) view.assignee = me.ref;
+-    fillAssignees();
++    renderAssigneeList();
++    setAssigneeDisplay();
+     refresh();
+ }
+ 
+ /** 검색어에 맞는 의료진만 선택 목록에 넣는다. 고른 의료진은 맞지 않아도 남긴다 */
+-function fillAssignees() {
++function renderAssigneeList() {
+     if (!view.assignees) return;
+-    const words = (view.assigneeSearch?.value || '').trim().toLowerCase();
++    const words = view.assigneeQuery || '';
+     const match = (person) => !words || `${person.name} ${person.dept || ''}`.toLowerCase().includes(words);
+-    view.assigneeSelect.replaceChildren(h('option', { value: '' }, t('clinician.intake.assignee_placeholder')),
+-        ...view.assignees.filter((person) => person.ref === view.assignee || match(person))
+-            .map((person) => h('option', { value: person.ref }, t('clinician.intake.assignee_option', { name: person.name, dept: person.dept || '' }))));
+-    view.assigneeSelect.value = view.assignee;
++    const persons = view.assignees.filter((person) => person.ref === view.assignee || match(person));
++    const options = persons.map((person) => {
++        const label = t('clinician.intake.assignee_option', { name: person.name, dept: person.dept || '' });
++        const option = h('li', {
++            role: 'option', id: `cl-intake-assignee-option-${person.ref}`,
++            dataset: { ref: person.ref },
++            'aria-selected': person.ref === view.assignee ? 'true' : 'false',
++            tabindex: '-1',
++        }, label);
++        // blur 전에 선택이 먼저 일어나게 mousedown 에서 처리한다
++        option.addEventListener('mousedown', (e) => { e.preventDefault(); selectAssignee(person); });
++        return option;
++    });
++    view.assigneeListbox.replaceChildren(...options);
++}
++
++/** 선택된 의료진을 칸에 표시한다(값 표시 형식 '이름 | 진료과') */
++function setAssigneeDisplay() {
++    if (!view.assigneeCombo) return;
++    if (view.assignee) {
++        const person = view.assignees?.find((p) => p.ref === view.assignee);
++        view.assigneeCombo.value = person ? t('clinician.intake.assignee_option', { name: person.name, dept: person.dept || '' }) : '';
++    } else {
++        view.assigneeCombo.value = '';
++    }
++}
++
++function selectAssignee(person) {
++    view.assignee = person.ref;
++    view.assigneeQuery = '';
++    setAssigneeDisplay();
++    renderAssigneeList();
++    closeAssigneeList();
++    view.assigneeCombo?.focus();
++    refresh();
++}
++
++function onAssigneeInput() {
++    view.assigneeQuery = (view.assigneeCombo?.value || '').trim().toLowerCase();
++    // 입력하면 목록이 좁혀진 상태로 열린다(고른 사람은 검색어와 맞지 않아도 목록에 남긴다)
++    if (view.assignees) openAssigneeList();
++}
++
++let assigneeListboxOpen = false;
++
++function openAssigneeList() {
++    if (!view.assignees) return;
++    renderAssigneeList();
++    view.assigneeListbox.hidden = false;
++    assigneeListboxOpen = true;
++    view.assigneeCombo.setAttribute('aria-expanded', 'true');
++}
++
++function closeAssigneeList() {
++    if (!view.assigneeCombo) return;
++    view.assigneeListbox.hidden = true;
++    assigneeListboxOpen = false;
++    view.assigneeCombo.setAttribute('aria-expanded', 'false');
++    view.assigneeCombo.removeAttribute('aria-activedescendant');
++}
++
++function onAssigneeBlur() {
++    // 고르지 않고 떠나면 칸 값은 현재 선택(있으면 표시, 없으면 빈칸)으로 되돌린다
++    view.assigneeQuery = '';
++    closeAssigneeList();
++    setAssigneeDisplay();
++}
++
++function onAssigneeKeydown(event) {
++    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
++        if (view.assigneeListbox.hidden) {
++            if (event.key === 'ArrowDown') { event.preventDefault(); openAssigneeList(); }
++            return;
++        }
++        event.preventDefault();
++        const options = [...view.assigneeListbox.querySelectorAll('[role="option"]')];
++        if (!options.length) return;
++        const current = options.findIndex((o) => o === document.activeElement);
++        const next = event.key === 'ArrowDown'
++            ? (current + 1) % options.length
++            : (current <= 0 ? options.length - 1 : current - 1);
++        options[next]?.focus();
++        view.assigneeCombo.setAttribute('aria-activedescendant', options[next].id);
++        return;
++    }
++    if (event.key === 'Enter') {
++        if (!view.assigneeListbox.hidden) {
++            event.preventDefault();
++            // Enter 는 현재 선택된(하이라이트된) 옵션으로 정한다
++            const active = document.activeElement?.getAttribute('role') === 'option'
++                ? document.activeElement
++                : view.assigneeListbox.querySelector('li[role="option"]');
++            if (active) {
++                const person = view.assignees?.find((p) => p.ref === active.dataset.ref);
++                if (person) selectAssignee(person);
++            }
++        }
++        return;
++    }
++    if (event.key === 'Escape') {
++        event.preventDefault();
++        view.assigneeQuery = '';
++        closeAssigneeList();
++        setAssigneeDisplay();
++        return;
++    }
++    if (event.key === 'Tab') {
++        closeAssigneeList();
++        setAssigneeDisplay();
++    }
+ }
+ 
+ /* ------------------------------------------------------------ 1차 검사 */
+diff --git a/tests/e2e/test_clinician_bundle3.py b/tests/e2e/test_clinician_bundle3.py
+index 91998e412..4e7c46623 100644
+--- a/tests/e2e/test_clinician_bundle3.py
++++ b/tests/e2e/test_clinician_bundle3.py
+@@ -431,21 +431,43 @@ def test_0303_load_failure_uses_the_same_view(page: Page) -> None:
+     expect(page.locator(".cl-patient__boxes")).to_be_visible()
+ 
+ 
++def choose_assignee(page: Page, label: str) -> None:
++    """담당 의료진 칸(role=combobox)에서 옵션을 고른다."""
++    combo = page.locator("#cl-intake-assignee")
++    combo.click()
++    option = page.locator(
++        "#cl-intake-assignee-listbox li[role='option']", has_text=label
++    ).first
++    option.click()
++
++
+ def test_0302_assignee_search_narrows_the_list(page: Page) -> None:
+-    """03.02 ② 담당 의료진 이름 검색: 목록을 좁히고 고른 값은 남긴다"""
++    """03.02 ② 담당 의료진: 검색 입력칸과 선택 상자를 하나의 칸(role=combobox)으로.
++    목록을 좁히고 고른 값은 남긴다"""
+     sign_in(page, "doc01")
+     page.goto(base(page) + "/mediup/cases/new")
+-    select = page.locator("#cl-intake-assignee")
+-    expect(select.locator("option", has_text="이의료")).to_have_count(1)
+-    search = page.locator("#cl-intake-assignee-search")
+-    expect(search).to_have_attribute("placeholder", "이름이나 진료과로 찾기")
+-    search.fill("이의료")
+-    expect(select.locator("option", has_text="이의료")).to_have_count(1)
+-    # 본인(김의료)은 기본값이라 검색에 맞지 않아도 남는다
+-    expect(select).to_have_value(re.compile(".+"))
+-    expect(select.locator("option", has_text="한겸임")).to_have_count(0)
+-    search.fill("")
+-    expect(select.locator("option", has_text="한겸임")).to_have_count(1)
++    combo = page.locator("#cl-intake-assignee")
++    # 의료진 본인(김의료)이 기본값(값 표시 형식 '이름 | 진료과')
++    expect(combo).to_have_value("김의료 | 내과")
++    listbox = page.locator("#cl-intake-assignee-listbox")
++    combo.click()
++    combo.fill("이의료")
++    option = listbox.locator("li[role='option']", has_text="이의료 | 내과").first
++    expect(option).to_have_count(1)
++    # 본인(김의료)은 기본값이라 검색에 맞지 않아도 목록에 남는다
++    expect(
++        listbox.locator("li[role='option']", has_text="김의료 | 내과")
++    ).to_have_count(1)
++    expect(
++        listbox.locator("li[role='option']", has_text="한겸임 | 내과")
++    ).to_have_count(0)
++    # 입력해 좁힌 목록에서 고른다
++    option.click()
++    expect(combo).to_have_value("이의료 | 내과")
++    combo.fill("")
++    expect(
++        listbox.locator("li[role='option']", has_text="한겸임 | 내과")
++    ).to_have_count(1)
+ 
+ 
+ def test_row_menu_and_assignee_dialog(page: Page) -> None:
+@@ -660,9 +682,9 @@ def test_intake_account_lands_on_receipts(page: Page) -> None:
+     page.get_by_role("button", name="문서 접수").click()
+     page.wait_for_url("**/mediup/cases/new**")
+     expect(page.locator("#cl-intake-assignee")).to_have_value("")
+-    expect(page.locator("#cl-intake-assignee option", has_text="김의료")).to_have_count(
+-        1
+-    )
++    listbox = page.locator("#cl-intake-assignee-listbox")
++    option = listbox.locator("li[role='option']", has_text="김의료 | 내과")
++    expect(option).to_have_count(1)
+ 
+ 
+ def test_intake_upload_incomplete_has_no_reason_link(page: Page) -> None:
+@@ -1057,7 +1079,7 @@ def violation(route: Route) -> None:
+ def test_staff_upload_opens_own_receipts(page: Page, tmp_path: Path) -> None:
+     sign_in(page, "int01")
+     page.get_by_role("button", name="문서 접수").click()
+-    page.locator("#cl-intake-assignee").select_option(label="김의료 | 내과")
++    choose_assignee(page, "김의료 | 내과")
+     page.locator(".cl-intake__zone input[type=file]").set_input_files(
+         synthetic_files(tmp_path)[0]
+     )
+@@ -1110,7 +1132,7 @@ def test_intake_account_sends_and_stays_on_0302a_without_403(
+     page.wait_for_url("**/mediup/intake**")
+     page.get_by_role("button", name="문서 접수").click()
+     page.wait_for_url("**/mediup/cases/new**")
+-    page.locator("#cl-intake-assignee").select_option(label="김의료 | 내과")
++    choose_assignee(page, "김의료 | 내과")
+     page.locator(".cl-intake__zone input[type=file]").set_input_files(
+         [str(p) for p in synthetic_files(tmp_path)[:2]]
+     )
+
+
+From e3e3094c06d4ab8711105c80cbac2eabdc622d68 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 20:49:47 +0900
+Subject: [PATCH 5/7] =?UTF-8?q?fix(clinician):=20=EC=99=BC=EC=AA=BD=20?=
+ =?UTF-8?q?=EB=AC=B6=EC=9D=8C=EC=9D=98=20=EB=82=98=EA=B0=80=EB=8A=94=20?=
+ =?UTF-8?q?=EB=B2=84=ED=8A=BC=EC=97=90=20chevron-left,=20=EC=9E=85?=
+ =?UTF-8?q?=EB=A0=A5=20=EC=9A=94=EC=86=8C=20=EA=B8=80=EA=BC=B4=20=EC=83=81?=
+ =?UTF-8?q?=EC=86=8D(00.10,=2012-18=20PO)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+02.05 B · B-1, 03.02a B · C 의 [담당 환자 문서 열기]를 왼쪽 묶음으로 옮기고 글자 앞에
+chevron-left 16px. 오른쪽 끝 주 버튼에는 붙이지 않는다. 의료진 화면의 input · textarea ·
+select · button 은 font: inherit, 안내 문구 색 --text-neutral.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/static/css/clinician.css b/app/static/css/clinician.css
+index f367a7f0c..a0a8dbb9c 100644
+--- a/app/static/css/clinician.css
++++ b/app/static/css/clinician.css
+@@ -377,6 +377,9 @@ p.meta-text { margin: 0; }
+     font: 400 var(--font-size-md)/1.55 var(--cl-font); color: var(--text-primary);
+ }
+ .field__input::placeholder { color: var(--text-neutral); }
++/* 00.10 (12-18 PO): 입력 요소는 글꼴을 물려받고 안내 문구 색은 --text-neutral */
++:where(body.cl) :where(input, textarea, select, button) { font: inherit; }
++:where(body.cl) :where(input, textarea)::placeholder { color: var(--text-neutral); }
+ .field__input:hover { border-color: var(--border-hover); }
+ .field__input:focus-visible { outline: none; border-color: var(--cl-brand-primary); box-shadow: var(--focus-ring); }
+ .field__input[aria-invalid="true"] { border-color: var(--status-error-solid); }
+@@ -737,9 +740,7 @@ p.meta-text { margin: 0; }
+ .cl-pane.cl-docs { overflow: hidden; }
+ 
+ /* 공통(이 두 화면에서 쓰는 클래스에만): textarea · input · select · button 은 font: inherit */
+-.cl-intake input, .cl-intake textarea, .cl-intake select, .cl-intake button,
+-.cl-docs input, .cl-docs textarea, .cl-docs select, .cl-docs button { font: inherit; }
+-.cl-intake input::placeholder, .cl-docs input::placeholder { color: var(--text-neutral); }
++/* 입력 요소 글꼴 · 안내 문구 색은 위 body.cl 공통 규칙 */
+ 
+ /* 04.07 문서 목록 */
+ .cl-docs { display: flex; flex-direction: column; min-height: 0; }
+diff --git a/app/static/js/clinician/deleted.js b/app/static/js/clinician/deleted.js
+index cabf80895..0c61b79ee 100644
+--- a/app/static/js/clinician/deleted.js
++++ b/app/static/js/clinician/deleted.js
+@@ -25,7 +25,9 @@ function fullStamp(iso) {
+ }
+ 
+ function openCases(variant) {
+-    return button({ variant, size: 'sm', label: t('clinician.action.open_cases'), onClick: () => location.assign(withLang('/mediup/cases')) });
++    // 왼쪽 묶음의 나가는 버튼만 글자 앞 chevron-left 16px. 오른쪽 끝 주 버튼에는 붙이지 않는다(00.10, 12-18 PO)
++    const exit = variant === 'secondary' ? { icon: 'chevron-left', iconSize: 16 } : {};
++    return button({ variant, size: 'sm', ...exit, label: t('clinician.action.open_cases'), onClick: () => location.assign(withLang('/mediup/cases')) });
+ }
+ 
+ export function mount(panel) {
+diff --git a/app/static/js/clinician/intake.js b/app/static/js/clinician/intake.js
+index 896ee6641..ecb589b5b 100644
+--- a/app/static/js/clinician/intake.js
++++ b/app/static/js/clinician/intake.js
+@@ -880,10 +880,12 @@ function drawProgress() {
+     if (staff) {
+         right.push(button({ variant: 'primary', size: 'sm', label: t('clinician.intake.open_status'), onClick: () => location.assign(withLang('/mediup/intake')) }));
+     } else if (!view.bulk && view.findDone && view.allFailed) {
+-        right.push(button({ variant: 'secondary', size: 'sm', label: t('clinician.action.open_cases'), onClick: () => location.assign(withLang('/mediup/cases')) }));
++        // 00.10 동작 줄: 나가는 버튼은 왼쪽 묶음, 글자 앞 chevron-left 16px(12-18 PO)
++        left.push(button({ variant: 'secondary', size: 'sm', icon: 'chevron-left', iconSize: 16, label: t('clinician.action.open_cases'), onClick: () => location.assign(withLang('/mediup/cases')) }));
+         right.push(button({ variant: 'primary', size: 'sm', label: t('clinician.action.view_failure_reason'), onClick: () => location.assign(withLang(`/mediup/cases/${encodeURIComponent(job.ref)}/failures`)) }));
+     } else if (!view.bulk && view.findDone && !sending && !failed.length) {
+-        right.push(button({ variant: 'secondary', size: 'sm', label: t('clinician.action.open_cases'), onClick: () => location.assign(withLang('/mediup/cases')) }));
++        // 00.10 동작 줄: 나가는 버튼은 왼쪽 묶음, 글자 앞 chevron-left 16px(12-18 PO)
++        left.push(button({ variant: 'secondary', size: 'sm', icon: 'chevron-left', iconSize: 16, label: t('clinician.action.open_cases'), onClick: () => location.assign(withLang('/mediup/cases')) }));
+         right.push(button({ variant: 'primary', size: 'sm', label: t('clinician.intake.patient_check'), onClick: () => location.assign(withLang(`/mediup/cases/${encodeURIComponent(job.ref)}/identity`)) }));
+     } else {
+         right.push(button({ variant: 'primary', size: 'sm', label: t('clinician.action.open_cases'), onClick: () => location.assign(withLang('/mediup/cases')) }));
+diff --git a/app/static/js/clinician/ui.js b/app/static/js/clinician/ui.js
+index bd4a1b11f..3bb1cd99a 100644
+--- a/app/static/js/clinician/ui.js
++++ b/app/static/js/clinician/ui.js
+@@ -177,8 +177,8 @@ function spinner() {
+  * ghost 는 원문 도구 막대와 줄 메뉴 항목만 — toolbarButton() 으로만 만든다.
+  */
+ export function button(props) {
+-    allow('button', props, ['variant', 'size', 'label', 'disabled', 'busy', 'expanded', 'controls', 'icon', 'onClick', 'type']);
+-    const { variant, size = 'sm', label, disabled = false, busy = false, expanded, controls, icon: iconName, onClick, type = 'button' } = props;
++    allow('button', props, ['variant', 'size', 'label', 'disabled', 'busy', 'expanded', 'controls', 'icon', 'iconSize', 'onClick', 'type']);
++    const { variant, size = 'sm', label, disabled = false, busy = false, expanded, controls, icon: iconName, iconSize = 12, onClick, type = 'button' } = props;
+     oneOf('button', 'variant', variant, BUTTON_VARIANTS);
+     oneOf('button', 'size', size, BUTTON_SIZES);
+     oneOf('button', 'type', type, ['button', 'submit']);
+@@ -191,7 +191,7 @@ export function button(props) {
+         'aria-controls': controls,
+     });
+     if (expanded !== undefined) node.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+-    if (iconName) node.append(icon(iconName, 12));
++    if (iconName) node.append(icon(iconName, iconSize));
+     node.append(h('span', { class: 'button__label' }, text));
+     if (onClick) node.addEventListener('click', onClick);
+     if (busy) setBusy(node, true);
+
+
+From 7154d093c109b7dfbba9b6f5b04cab1c355578c4 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 21:43:42 +0900
+Subject: [PATCH 6/7] =?UTF-8?q?fix(clinician):=20=EC=82=AC=EC=9D=B4?=
+ =?UTF-8?q?=EB=93=9C=EB=B0=94=20=EC=95=84=EC=9D=B4=EC=BD=98=EC=9D=84=20ui.?=
+ =?UTF-8?q?js=20=EC=95=84=EC=9D=B4=EC=BD=98=20=EB=AA=A9=EB=A1=9D=EC=9C=BC?=
+ =?UTF-8?q?=EB=A1=9C=20=EC=98=AE=EA=B8=B0=EA=B3=A0=20=EB=B8=8C=EB=9E=9C?=
+ =?UTF-8?q?=EB=93=9C=EC=83=89=20=EA=B7=9C=EC=B9=99=EC=97=90=20=EC=82=AC?=
+ =?UTF-8?q?=EC=9D=B4=EB=93=9C=EB=B0=94=EB=A5=BC=20=EB=84=A3=EB=8A=94?=
+ =?UTF-8?q?=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+files · message-circle-question 을 ui.js ICONS 에 두어 innerHTML 직접 쓰기를 없앤다.
+지금 화면 띠와 목차 지금 절의 브랜드색 글자는 12-18 PO 04.01 ② · ④ 결정이다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/app/i18n/en.json b/app/i18n/en.json
+index 7ab318d50..0fa098d26 100644
+--- a/app/i18n/en.json
++++ b/app/i18n/en.json
+@@ -3359,9 +3359,8 @@
+   "clinician.timeline.kind.lab": "Test record",
+   "clinician.timeline.kind.other": "Other record",
+   "clinician.action.apply_edit": "Apply edit",
+-  "clinician.action.approve_draft": "Approve review draft",
++  "clinician.action.approve_draft": "Approve draft",
+   "clinician.action.back_to_summary": "Back to AI summary",
+-  "clinician.action.before_approval": "Check before approval",
+   "clinician.action.cancel": "Cancel",
+   "clinician.action.compare_new_result": "Compare with new result",
+   "clinician.action.copy_again": "Copy again",
+@@ -4128,6 +4127,8 @@
+   "clinician.chat.pick_start_all": "New conversation with all documents",
+   "clinician.chat.pick_title": "Documents and period to ask about",
+   "clinician.chat.source_note": "This is the page with the selected source.",
++  "clinician.chat.source_pane_label": "Source original",
++  "clinician.chat.section_source_note": "Source {n} of {m} in AI summary '{name}'",
+   "clinician.chat.prev_source": "Previous source",
+   "clinician.chat.next_source": "Next source",
+   "clinician.chat.draft_loading": "Checking the review draft.",
+diff --git a/app/i18n/ko.json b/app/i18n/ko.json
+index faa126f00..ce7fb5022 100644
+--- a/app/i18n/ko.json
++++ b/app/i18n/ko.json
+@@ -3261,9 +3261,8 @@
+   "clinician.timeline.kind.lab": "검사 기록",
+   "clinician.timeline.kind.other": "기타 기록",
+   "clinician.action.apply_edit": "수정 반영",
+-  "clinician.action.approve_draft": "검토 초안 승인",
++  "clinician.action.approve_draft": "초안 승인",
+   "clinician.action.back_to_summary": "AI 요약으로 돌아가기",
+-  "clinician.action.before_approval": "승인 전 확인",
+   "clinician.action.cancel": "취소",
+   "clinician.action.compare_new_result": "새 결과와 비교",
+   "clinician.action.copy_again": "다시 복사",
+@@ -4030,6 +4029,8 @@
+   "clinician.chat.pick_start_all": "전체 문서로 새 대화",
+   "clinician.chat.pick_title": "질문할 문서와 기간",
+   "clinician.chat.source_note": "선택한 출처가 있는 쪽입니다.",
++  "clinician.chat.source_pane_label": "출처 원문",
++  "clinician.chat.section_source_note": "AI 요약 '{name}'의 출처 {n} / {m}",
+   "clinician.chat.prev_source": "이전 출처",
+   "clinician.chat.next_source": "다음 출처",
+   "clinician.chat.draft_loading": "검토 초안을 확인하는 중입니다.",
+diff --git a/app/static/css/clinician.css b/app/static/css/clinician.css
+index a0a8dbb9c..efe725b07 100644
+--- a/app/static/css/clinician.css
++++ b/app/static/css/clinician.css
+@@ -115,7 +115,7 @@ body.cl {
+  * 높이 22, 좌우 10, 아이콘 12, 간격 4, 글자 12 Medium, radius/sm 4, 테두리 없음.
+  * 누름 반응 없음: 커서 기본, 마우스 올림 · 누름 모양 없음 */
+ .status-badge {
+-    display: inline-flex; align-items: center; gap: 4px;
++    display: inline-flex; align-items: center; gap: 4px; flex: none;
+     height: 22px; padding: 0 10px; box-sizing: border-box;
+     border: 0; border-radius: var(--radius-sm);
+     font: 500 var(--font-size-xs)/1 var(--cl-font); white-space: nowrap; cursor: default;
+@@ -882,7 +882,8 @@ p.meta-text { margin: 0; }
+ .cl-review__ai-text { font: 400 var(--font-size-md)/1.55 var(--cl-font); color: var(--text-neutral-strong); word-break: keep-all; overflow-wrap: break-word; }
+ .cl-review__field { display: flex; flex-direction: column; gap: 6px; font: 500 var(--font-size-sm)/1.55 var(--cl-font); color: var(--text-primary); }
+ .cl-review__field .meta-text { margin: 0; }
+-.cl-review__textarea { height: auto; min-height: 88px; padding: 10px 14px; resize: vertical; }
++.cl-review__textarea { height: auto; min-height: 88px; padding: 10px 14px; resize: vertical; font: inherit; }
++.cl-review__textarea::placeholder { color: var(--text-neutral); }
+ .cl-review__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+ .cl-reason-chip { height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--bg-primary); font: 500 var(--font-size-xs)/1 var(--cl-font); color: var(--text-primary); cursor: pointer; }
+ .cl-reason-chip:hover { background: var(--bg-hover); }
+@@ -892,6 +893,10 @@ p.meta-text { margin: 0; }
+ .cl-review__gap { flex: 1; }
+ .cl-review__guide { justify-content: flex-start; }
+ .cl-review__guide .meta-text { margin: 0; }
++.cl-review__action-bar {
++    padding-left: max(24px, calc((100% - 718px) / 2));
++    padding-right: max(24px, calc((100% - 718px) / 2));
++}
+ .cl-review__diff-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 16px; list-style: none; }
+ .cl-review__diff-row { display: flex; flex-direction: column; gap: 8px; }
+ .cl-review__diff-row p { margin: 0; font: 400 var(--font-size-md)/1.55 var(--cl-font); word-break: keep-all; overflow-wrap: break-word; }
+@@ -914,6 +919,10 @@ p.meta-text { margin: 0; }
+ .cl-review__table tbody th { min-width: 200px; }
+ .cl-review__states { width: 45%; }
+ .cl-review__states > * + * { margin-left: 8px; }
++/* 06.06 승인 전 확인 표: 칩 순서/줄바꿈/열 폭 */
++.cl-review__table--blocked .num { width: 64px; }
++.cl-review__table--blocked .cl-review__states { width: auto; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
++.cl-review__table--blocked .cl-review__states > * + * { margin-left: 0; }
+ .cl-approve { display: flex; flex-direction: column; gap: 8px; }
+ .cl-approve p { margin: 0; }
+ .cl-approve__counts { font-weight: 500; }
+diff --git a/app/static/js/clinician/case-frame.js b/app/static/js/clinician/case-frame.js
+index 626aac80d..a497ccff0 100644
+--- a/app/static/js/clinician/case-frame.js
++++ b/app/static/js/clinician/case-frame.js
+@@ -137,24 +137,6 @@ function popCrumb() {
+ 
+ /* ------------------------------------------------------------ ② 작업 묶음 */
+ 
+-const SIDEBAR_ICONS = Object.freeze({
+-    files: '<path d="M20 7h-3a2 2 0 0 1-2-2V2"/><path d="M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z"/><path d="M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8"/>',
+-    'message-circle-question': '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+-});
+-
+-function sidebarIcon(name, size = 16) {
+-    if (Object.hasOwn(SIDEBAR_ICONS, name)) {
+-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+-        svg.setAttribute('class', size === 16 ? 'cl-icon' : `cl-icon cl-icon--${size}`);
+-        svg.setAttribute('viewBox', '0 0 24 24');
+-        svg.setAttribute('aria-hidden', 'true');
+-        svg.setAttribute('focusable', 'false');
+-        svg.innerHTML = SIDEBAR_ICONS[name];
+-        return svg;
+-    }
+-    return icon(name, size);
+-}
+-
+ const tocOpenState = new Map();
+ 
+ function tocGroup(ref) {
+@@ -213,7 +195,7 @@ export function sidebar(props) {
+         class: 'cl-sidebar__item' + (summarySub ? ' cl-sidebar__item--has-sub' : ''),
+         href: casePath(ref, '/summary'),
+         'aria-current': current === 'summary' ? 'page' : undefined,
+-    }, sidebarIcon('file-text'), h('span', { class: 'cl-sidebar__label' }, t('clinician.nav.ai_summary'),
++    }, icon('file-text'), h('span', { class: 'cl-sidebar__label' }, t('clinician.nav.ai_summary'),
+         summarySub ? h('span', { class: 'cl-sidebar__sub' }, summarySub) : null));
+     summaryLink.addEventListener('click', () => { if (toc.length) setTocOpen(ref, true); });
+ 
+@@ -248,7 +230,7 @@ export function sidebar(props) {
+                 href: casePath(ref, '/documents'),
+                 'aria-current': current === 'documents' ? 'page' : undefined,
+             },
+-                sidebarIcon('files'),
++                icon('files'),
+                 h('span', { class: 'cl-sidebar__label' }, t('clinician.nav.documents')),
+                 h('span', { class: 'cl-sidebar__count' }, t('clinician.nav.document_count', { n: documents })),
+                 h('span', { class: 'cl-sidebar__chev', 'aria-hidden': 'true' }, '\u203a')))),
+@@ -256,9 +238,9 @@ export function sidebar(props) {
+     if (chat) {
+         const ask = chatReady
+             ? h('a', { class: 'cl-sidebar__item', href: casePath(ref, '/chat'), 'aria-current': current === 'chat' ? 'page' : undefined },
+-                sidebarIcon('message-circle-question'), h('span', { class: 'cl-sidebar__label' }, t('clinician.nav.record_chat')))
++                icon('message-circle-question'), h('span', { class: 'cl-sidebar__label' }, t('clinician.nav.record_chat')))
+             : h('span', { class: 'cl-sidebar__item', 'aria-disabled': 'true' },
+-                sidebarIcon('message-circle-question'), h('span', { class: 'cl-sidebar__label' }, t('clinician.nav.record_chat')));
++                icon('message-circle-question'), h('span', { class: 'cl-sidebar__label' }, t('clinician.nav.record_chat')));
+         groups.push(h('ul', { class: 'cl-sidebar__group', 'aria-labelledby': 'cl-nav-ask', dataset: { group: 'ask' } },
+             h('li', { class: 'cl-sidebar__group-title', id: 'cl-nav-ask' }, t('clinician.nav.ask')),
+             h('li', {}, ask)));
+@@ -276,13 +258,13 @@ export function sidebar(props) {
+ function reviewItem(ref, review, here = false) {
+     if (review.disabled) {
+         return h('span', { class: 'cl-sidebar__item cl-sidebar__item--has-sub', 'aria-disabled': 'true' },
+-            sidebarIcon('pencil'),
++            icon('pencil'),
+             h('span', { class: 'cl-sidebar__label' }, t('clinician.nav.review_draft'),
+                 h('span', { class: 'cl-sidebar__sub' }, t('clinician.nav.before_writing'))));
+     }
+     if (review.approval) {
+         return h('a', { class: 'cl-sidebar__item cl-sidebar__item--has-sub', href: casePath(ref, '/approvals'), 'aria-current': here ? 'page' : undefined },
+-            sidebarIcon('check'),
++            icon('check'),
+             h('span', { class: 'cl-sidebar__label' }, t('clinician.summary.approved_nav'),
+                 h('span', { class: 'cl-sidebar__sub' }, stamp(review.approval.approvedAt))));
+     }
+@@ -290,7 +272,7 @@ function reviewItem(ref, review, here = false) {
+         ? t('clinician.summary.draft_writing', { at: stamp(review.draft.savedAt) })
+         : t('clinician.nav.before_writing');
+     return h('a', { class: 'cl-sidebar__item cl-sidebar__item--has-sub', href: casePath(ref, '/review'), 'aria-current': here ? 'page' : undefined },
+-        sidebarIcon('pencil'),
++        icon('pencil'),
+         h('span', { class: 'cl-sidebar__label' }, t('clinician.nav.review_draft'),
+             h('span', { class: 'cl-sidebar__sub' }, sub)));
+ }
+diff --git a/app/static/js/clinician/chat.js b/app/static/js/clinician/chat.js
+index 4c5afc662..eab98b421 100644
+--- a/app/static/js/clinician/chat.js
++++ b/app/static/js/clinician/chat.js
+@@ -16,7 +16,7 @@
+ 
+ import { t, withLang } from '../i18n.js';
+ import { api } from './http.js';
+-import { pageReader } from './page-image.js';
++import { pageReader, regions } from './page-image.js';
+ import { handleAuthFailure } from './session.js';
+ import { errorRefLine, reportedRef, reportedValue, stateView } from './states.js';
+ import {
+@@ -28,6 +28,8 @@ import { drawSourceError, markBroken } from './source-error.js';
+ 
+ const MAX = 1000;
+ const POLL_MS = 1000;
++// 05.03 폭 규칙: 1280px 미만이면 원문 칸을 열지 않는다(05.01 입구 · 칸이 열린 채 줄면 접음)
++const SPLIT_MIN = 1280;
+ const EMPTY_POLL_MS = 5000; // 화면 D 처리 중: 04.01 처리 중과 같은 갱신 주기
+ const SLOW_MS = 20000; // 05.02 지연 안내 [제안]
+ const COPY_MISSING = 'ENGINE_COPY_MISSING';
+@@ -41,6 +43,8 @@ const EXAMPLES = [
+ const view = {
+     ref: '', data: null, conversation: '', turns: [], pick: null, labels: new Map(),
+     pending: null, lost: null, reader: pageReader(), current: null,
++    // 절 · 문서 입구에서 연 원문 칸(05.01). entry 는 아직 열지 못한 입구, section 은 절 출처
++    entry: null, section: null,
+ };
+ 
+ export function mount(panel) {
+@@ -50,12 +54,14 @@ export function mount(panel) {
+     view.pane = h('aside', { class: 'cl-chat__pane', id: 'source-pane', hidden: true });
+     view.layout = h('div', { class: 'cl-chat' }, view.main, view.pane);
+     view.live = h('div', { class: 'cl-sr-only', 'aria-live': 'polite' });
+-    // 오른쪽 칸(대화 목록 · 원문 · 초안 추가)은 Esc 로 닫고 연 버튼으로 초점을 돌린다
++    // 오른쪽 칸(대화 목록 · 원문 · 초안 추가)은 Esc 로 닫는다. 원문 칸은 초점을 입력창으로 돌린다
+     view.pane.addEventListener('keydown', (event) => {
+         if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('.dialog-scrim')) return;
+         event.preventDefault();
+-        closePane();
++        closePane({ toInput: Boolean(view.current) });
+     });
++    // 05.03 폭 규칙: 좁아지면 칸을 접고(주소는 그대로) 넓어지면 같은 출처로 다시 연다
++    window.addEventListener('resize', onResize);
+     panel.replaceChildren(view.layout, view.live);
+     if (!view.ref) { location.replace(withLang('/mediup/unavailable')); return; }
+     // 05.07 온라인으로 돌아오면 끊긴 질문의 상태를 다시 읽는다(다시 보내지 않는다, 중복 생성 없음)
+@@ -119,26 +125,36 @@ async function load(enter, existing = true) {
+     view.labels = docLabels(result.data.scope.documents);
+     if (enter && !existing) prefillFromEntry();
+     draw();
++    openEntryPane();
+     const running = view.turns.find((turn) => turn.status === 'RUNNING');
+     if (running) follow(running);
+ }
+ 
+ /**
+  * 다른 화면에서 들어온 질문 입구. 주소에는 번호만 오고 질문 글은 싣지 않는다. 채우기만 하고 보내지 않는다(05.01 설계 근거).
+- * - ?section=n (04.01 ⑩ · 04.01a ③): 입력창에 '{절 이름}에 대해: '
+- * - ?doc=id&page=n (04.09 ⑦): 그 문서를 질문 범위로. 쪽 단위 범위는 엔진이 받지 않아 문서로 넓힌다
++ * - ?section=n&cite=i (04.01 ⑩ · 04.01a ③ · 04.06 ⑧): 입력창에 '{절 이름}에 대해: ',
++ *   오른쪽 칸에 그 절 출처 원문(05.03). cite 는 0부터, 없거나 넘으면 첫 출처
++ * - ?doc=id&page=n (04.09 ⑦ · 04.10 ⑧): 그 문서를 질문 범위로. 쪽 단위 범위는 엔진이 받지 않아 문서로 넓힌다.
++ *   원문 칸에는 그 문서와 쪽을 연다
+  */
+ function prefillFromEntry() {
+     const params = new URLSearchParams(location.search);
+-    const no = Number(params.get('section'));
+-    const section = (view.data.outline || []).find((s) => s.order === no);
++    const raw = params.get('section');
++    const no = raw === null ? NaN : Number(raw);
++    const section = Number.isInteger(no) ? (view.data.outline || []).find((s) => s.order === no) : null;
+     if (section) view.draftText = t('clinician.chat.prefill_section', { name: named(section.title) });
++    if (section) {
++        const cite = Number(params.get('cite'));
++        view.entry = { kind: 'section', order: no, cite: Number.isInteger(cite) && cite >= 0 ? cite : 0 };
++    }
+     const doc = params.get('doc');
+     const picked = view.data.scope.documents.find((d) => d.documentId === doc && d.scope === 'INCLUDED');
+     // 04.09 ⑦: 쪽 범위는 문서 전체로 넓히고 범위 줄에 '{문서 이름} 전체'(12-16 11:50 PO)
+     if (picked) {
+         const whole = picked.fileName || view.labels.get(picked.documentId) || '-';
+         view.pick = { documents: [picked.documentId], startDate: null, endDate: null, includeUndated: true, whole };
++        const page = Math.max(1, Number.parseInt(params.get('page') || '1', 10) || 1);
++        view.entry = { kind: 'doc', documentId: picked.documentId, page };
+     }
+     // 06.01 ⑨ 시간 순 보기에서 고른 기간(?from=&to=)으로 질문 범위를 채운다. 날짜 없는 내용은 05.05a 기본값처럼 포함
+     const day = (value) => (/^\d{4}-\d{2}-\d{2}$/.test(value || '') ? value : null);
+@@ -151,11 +167,44 @@ function prefillFromEntry() {
+     }
+     if (section || picked || ranged) {
+         const clean = new URL(location.href);
+-        for (const key of ['section', 'doc', 'page', 'from', 'to']) clean.searchParams.delete(key);
++        for (const key of ['doc', 'page', 'from', 'to']) clean.searchParams.delete(key);
++        // 원문 칸을 여는 section · cite 는 주소에 남긴다(새로고침 · 뒤로 가기에서 같은 칸).
++        // cite 없는 옛 주소(?section=n 만)는 지금처럼 지운다
++        if (!section || !params.has('cite')) {
++            clean.searchParams.delete('section');
++            clean.searchParams.delete('cite');
++        }
+         history.replaceState(null, '', clean);
+     }
+ }
+ 
++/** 입구로 받은 원문을 연다. 폭이 좁으면 열지 않고 넓어질 때 연다 */
++function openEntryPane() {
++    const entry = view.entry;
++    if (!entry || window.innerWidth < SPLIT_MIN) return;
++    if (entry.kind === 'section') openSectionSource(entry.order, entry.cite);
++    else openDocumentSource(entry.documentId, entry.page);
++    focusInputEnd();
++}
++
++function focusInputEnd() {
++    const box = view.input;
++    if (!box || box.disabled) return;
++    box.focus();
++    const end = box.value.length;
++    try { box.setSelectionRange(end, end); } catch { /* textarea 가 아닌 입력 */ }
++}
++
++function onResize() {
++    if (window.innerWidth < SPLIT_MIN) {
++        if (!view.pane.hidden && view.current) hidePane();
++        return;
++    }
++    if (!view.pane.hidden) return;
++    if (view.current) reopenSource();
++    else if (view.entry) openEntryPane();
++}
++
+ /* ------------------------------------------------------------ 틀 */
+ 
+ function frame() {
+@@ -785,6 +834,7 @@ async function openList() {
+     remember();
+     clearSource();
+     view.pane.hidden = false;
++    labelPane('clinician.chat.list');
+     view.layout.classList.add('cl-chat--pane');
+     const body = h('div', { class: 'cl-chat__list-body' });
+     const opener = button({ variant: 'primary', size: 'sm', label: t('clinician.chat.open_conversation'), disabled: true });
+@@ -845,27 +895,22 @@ function paneHead(id, title) {
+ function processingPanel(opener) {
+     const saved = [...view.pane.childNodes];
+     const hadPane = !view.pane.hidden;
++    const savedLabel = view.pane.getAttribute('aria-label');
++    const savedRole = view.pane.getAttribute('role');
+     view.layout.classList.add('cl-chat--pane');
++    labelPane(null);
+     openProcessing(view.pane, {
+         ref: view.ref, opener,
+         onClose: () => {
+             if (!hadPane) { view.layout.classList.remove('cl-chat--pane'); return; }
+             view.pane.replaceChildren(...saved);
+             view.pane.hidden = false;
++            if (savedRole) view.pane.setAttribute('role', savedRole);
++            if (savedLabel) view.pane.setAttribute('aria-label', savedLabel);
+         },
+     });
+ }
+ 
+-function closePane() {
+-    clearSource();
+-    view.pane.hidden = true;
+-    view.pane.replaceChildren();
+-    view.layout.classList.remove('cl-chat--pane');
+-    const opener = view.opener;
+-    view.opener = null;
+-    if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+-}
+-
+ /** 칸을 열기 전에 연 자리를 기억한다(칸 안에서 다른 칸으로 옮겨 가면 처음 자리를 둔다) */
+ function remember() {
+     const active = document.activeElement;
+@@ -1062,17 +1107,114 @@ function clearSource() {
+     if (view.main) setCurrentSource(view.main, null);
+ }
+ 
+-async function openSource(turn, sentence, node, cite = sentence) {
++/** 오른쪽 칸의 낭독 이름. 원문 칸은 '출처 원문', 다른 칸은 그 칸 이름 */
++function labelPane(key) {
++    if (!key) {
++        view.pane.removeAttribute('role');
++        view.pane.removeAttribute('aria-label');
++        return;
++    }
++    view.pane.setAttribute('role', 'complementary');
++    view.pane.setAttribute('aria-label', t(key));
++}
++
++function hidePane() {
++    view.pane.hidden = true;
++    view.pane.replaceChildren();
++    view.layout.classList.remove('cl-chat--pane');
++    labelPane(null);
++}
++
++function closePane(options = {}) {
++    sourceRequest += 1;
++    clearSource();
++    view.section = null;
++    view.entry = null;
++    hidePane();
++    // 05.03 [×]: 주소에서 section · cite 를 뺀다(뒤로 가기 기록은 늘리지 않음)
++    const next = new URL(location.href);
++    if (next.searchParams.has('section') || next.searchParams.has('cite')) {
++        next.searchParams.delete('section');
++        next.searchParams.delete('cite');
++        history.replaceState(history.state, '', next);
++    }
++    const opener = view.opener;
++    view.opener = null;
++    if (options.toInput) { focusInputEnd(); return; }
++    if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body) opener.focus();
++    else focusInputEnd();
++}
++
++/** 절의 출처를 화면 순서대로. 같은 문서 · 쪽은 한 번(04.01 출처 링크와 같은 순서) */
++function sectionSources(section) {
++    const seen = new Set();
++    const list = [];
++    for (const item of section.items || []) {
++        for (const cite of item.citations || []) {
++            if (!cite.page || !cite.documentId) continue;
++            const key = `${cite.documentId}:${cite.page}`;
++            if (seen.has(key)) continue;
++            seen.add(key);
++            list.push({ cite });
++        }
++    }
++    return list;
++}
++
++/** 04.01 ⑩: 절 출처를 오른쪽 칸에 연다. 절별 출처는 요약 결과 API(API-CLN-07)에서 읽는다(새 API 없음) */
++let sourceRequest = 0;
++async function openSectionSource(order, cite) {
++    const token = ++sourceRequest;
++    const result = await api(`${API}/${encodeURIComponent(view.ref)}/summary`);
++    // 그사이 칸을 닫았거나 다른 출처를 열었다
++    if (token !== sourceRequest) return;
++    if (handleAuthFailure(result) || !result.ok || result.data.status !== 'READY') return;
++    const section = (result.data.revision.sections || []).find((s) => s.order === order);
++    if (!section) return;
++    const entries = sectionSources(section);
++    // 출처 없는 절(찾지 못함 등)은 칸 없이 입력 초안만
++    if (!entries.length) return;
++    const index = Number.isInteger(cite) && cite >= 0 && cite < entries.length ? cite : 0;
++    view.section = { order, title: named(section.title), entries };
++    openSourcePane(entries, index, { mode: 'section', section: view.section, labels: docLabels(result.data.documents || []) });
++}
++
++/** 04.09 ⑦ · 04.10 ⑧: 그 화면에서 보던 문서와 쪽을 같은 칸에 연다 */
++function openDocumentSource(documentId, page) {
++    openSourcePane([{ cite: { documentId, page } }], 0, { mode: 'entry' });
++}
++
++/** 답변의 출처 링크(④). 인용 단위로 돈다(한 문장의 둘째 인용도 한 칸) */
++function openSource(turn, sentence, node, cite = sentence) {
++    const entries = turn.sentences.flatMap((item, si) => (item.citations || [item]).map((one, ci) => ({ sentence: item, cite: one, si, ci, turn })));
++    const at = entries.findIndex((entry) => entry.sentence === sentence && entry.cite === cite);
++    if (at >= 0) entries[at].node = node;
++    view.section = null;
++    openSourcePane(entries, Math.max(0, at), { mode: 'answer', node });
++}
++
++/**
++ * 05.03 원문 칸 하나. entries = [{ cite, turn?, sentence?, si?, ci?, node? }], index = 지금 보는 출처.
++ * mode: answer(답변 출처 ⑨) | section(절 출처) | entry(04.09 · 04.10 에서 연 문서와 쪽).
++ * 모드가 바뀌어도 같은 칸 컴포넌트를 다시 그린다.
++ */
++async function openSourcePane(entries, index, options = {}) {
++    const entry = entries[index];
++    if (!entry) return;
+     remember();
+     clearSource();
++    const cite = entry.cite;
+     const documentId = cite.documentId;
+     const doc = view.data.scope.documents.find((item) => item.documentId === documentId);
+-    const name = view.labels.get(documentId) || t('clinician.summary.doc_fallback', { n: 1 });
++    const name = options.labels?.get(documentId) || view.labels.get(documentId) || t('clinician.summary.doc_fallback', { n: 1 });
+     const finished = (view.data.documents || []).find((item) => item.documentId === documentId);
+     const pages = Math.max(finished?.pages || 1, cite.page);
+-    view.current = { turn, sentence, cite, page: cite.page };
++    view.entry = null;
++    view.current = { entries, index, cite, page: cite.page, mode: options.mode, section: options.section || null, labels: options.labels };
++    const node = entry.node || options.node || null;
+     setCurrentSource(view.main, node);
+     view.pane.hidden = false;
++    labelPane('clinician.chat.source_pane_label');
+     view.layout.classList.add('cl-chat--pane');
+     const stage = h('div', { class: 'cl-source__stage' });
+     const pageText = metaText({ size: 13, children: '' });
+@@ -1085,6 +1227,9 @@ async function openSource(turn, sentence, node, cite = sentence) {
+     };
+     const prev = iconButton({ label: t('clinician.source.prev_page'), icon: 'chevron-left', onClick: () => show(view.current.page - 1) });
+     const next = iconButton({ label: t('clinician.source.next_page'), icon: 'chevron-right', onClick: () => show(view.current.page + 1) });
++    // 요약 제외 등 지금 열 수 없는 문서는 서버를 부르지 않고 04.12 로 보인다
++    const scopeDoc = view.data.scope.documents.find((item) => item.documentId === documentId);
++    const blocked = Boolean(scopeDoc && scopeDoc.scope !== 'INCLUDED');
+     const show = async (page) => {
+         if (page < 1 || page > pages || !view.current) return;
+         view.current.page = page;
+@@ -1092,6 +1237,7 @@ async function openSource(turn, sentence, node, cite = sentence) {
+         prev.disabled = page <= 1;
+         next.disabled = page >= pages;
+         stateView(stage, { kind: 'loading', title: t('clinician.source.loading') });
++        if (blocked) { sourceError('DOC_NOT_FOUND', cite, node, stage); return; }
+         const image = await view.reader.read(view.ref, documentId, page);
+         if (!image || view.current?.cite !== cite) return;
+         if (!image.ok) {
+@@ -1100,26 +1246,58 @@ async function openSource(turn, sentence, node, cite = sentence) {
+                 return;
+             }
+             // 원문 열기 실패 → 04.12(쪽 없음 · 문서 없음). 잘못된 쪽을 추정해 열지 않는다
+-            sourceError(image.code === 'DOCUMENT_NOT_FOUND' || image.code === 'DOC_NOT_FOUND' ? 'DOC_NOT_FOUND' : 'PAGE_NOT_FOUND', cite, node, stage);
++            const noDoc = image.status === 403 || ['DOCUMENT_NOT_FOUND', 'DOC_NOT_FOUND', 'DOCUMENT_NOT_OPENABLE'].includes(image.code);
++            sourceError(noDoc ? 'DOC_NOT_FOUND' : 'PAGE_NOT_FOUND', cite, node, stage);
+             return;
+         }
+         stage.removeAttribute('aria-busy');
+-        stage.replaceChildren(h('div', { class: 'cl-source__sheet' },
+-            h('img', { class: 'cl-source__image', src: image.url, alt: t('clinician.source.page_alt', { doc: name, page }) })));
++        const sheet = h('div', { class: 'cl-source__sheet' },
++            h('img', { class: 'cl-source__image', src: image.url, alt: t('clinician.source.page_alt', { doc: name, page }) }));
++        // 절 출처의 bbox(요약 결과의 regions)를 그 쪽에만 표시
++        for (const box of regions(cite, page)) {
++            const mark = h('span', { class: 'cl-source__mark', 'aria-hidden': 'true' });
++            mark.style.left = `${box.x * 100}%`;
++            mark.style.top = `${box.y * 100}%`;
++            mark.style.width = `${box.w * 100}%`;
++            mark.style.height = `${box.h * 100}%`;
++            sheet.append(mark);
++        }
++        stage.replaceChildren(sheet);
+     };
+-    // ⑨ 답변 안 출처를 인용 단위로 돈다(한 문장의 둘째 인용도 한 칸)
+-    const cites = turn.sentences.flatMap((item, si) => (item.citations || [item]).map((one, ci) => ({ sentence: item, cite: one, si, ci })));
+-    const index = cites.findIndex((entry) => entry.sentence === sentence && entry.cite === cite);
+-    const step = (delta) => {
+-        const target = cites[index + delta];
+-        if (!target) return;
+-        const rows = view.main.querySelectorAll(`[data-turn="${turn.id}"] .cl-chat__sentence`);
++    const focusTarget = (target) => {
++        if (options.mode !== 'answer') return null;
++        const rows = view.main.querySelectorAll(`[data-turn="${entry.turn.id}"] .cl-chat__sentence`);
+         const link = rows[target.si]?.querySelectorAll('.source-link')[target.ci];
+         link?.focus();
+-        openSource(turn, target.sentence, link, target.cite);
++        return link || null;
++    };
++    const step = (delta) => {
++        const target = entries[index + delta];
++        if (!target) return;
++        target.node = focusTarget(target) || target.node;
++        openSourcePane(entries, index + delta, options);
+     };
+     const wide = () => location.assign(casePath(view.ref, `/documents/${encodeURIComponent(documentId)}?page=${view.current.page}&via=source`));
+-    const date = doc?.recordDate || sentence.recordDate;
++    const date = doc?.recordDate || cite.recordDate;
++    let foot;
++    if (options.mode === 'section') {
++        const total = entries.length;
++        foot = h('div', { class: 'cl-chat__pane-foot cl-chat__pane-foot--row' },
++            metaText({ as: 'p', size: 13, children: t('clinician.chat.section_source_note', { name: options.section?.title || '', n: index + 1, m: total }) }),
++            total > 1 ? h('div', { class: 'cl-chat__pane-buttons' },
++                button({ variant: 'secondary', size: 'xs', label: t('clinician.chat.prev_source'), disabled: index <= 0, onClick: () => step(-1) }),
++                button({ variant: 'secondary', size: 'xs', label: t('clinician.chat.next_source'), disabled: index >= total - 1, onClick: () => step(1) })) : null);
++    } else if (options.mode === 'entry') {
++        // 04.09 ⑦ · 04.10 ⑧: 문서와 쪽만. 출처 이동은 없다
++        foot = h('div', { class: 'cl-chat__pane-foot' },
++            metaText({ as: 'p', size: 13, children: `${name} p.${cite.page}` }));
++    } else {
++        foot = h('div', { class: 'cl-chat__pane-foot cl-chat__pane-foot--row' },
++            metaText({ as: 'p', size: 13, children: t('clinician.chat.source_note') }),
++            h('div', { class: 'cl-chat__pane-buttons' },
++                button({ variant: 'secondary', size: 'xs', label: t('clinician.chat.prev_source'), disabled: index <= 0, onClick: () => step(-1) }),
++                button({ variant: 'secondary', size: 'xs', label: t('clinician.chat.next_source'), disabled: index >= entries.length - 1, onClick: () => step(1) })));
++    }
+     view.pane.replaceChildren(h('section', { class: 'cl-pane cl-pane--source', 'aria-labelledby': 'cl-source-title' },
+         h('div', { class: 'cl-pane__head' },
+             h('div', { class: 'cl-pane__heading' },
+@@ -1135,13 +1313,20 @@ async function openSource(turn, sentence, node, cite = sentence) {
+             zoomText,
+             iconButton({ label: t('clinician.source.zoom_in'), icon: 'plus', onClick: () => setZoom(zoom + 25) })),
+         stage,
+-        h('div', { class: 'cl-chat__pane-foot cl-chat__pane-foot--row' },
+-            metaText({ as: 'p', size: 13, children: t('clinician.chat.source_note') }),
+-            h('div', { class: 'cl-chat__pane-buttons' },
+-                button({ variant: 'secondary', size: 'xs', label: t('clinician.chat.prev_source'), disabled: index <= 0, onClick: () => step(-1) }),
+-                button({ variant: 'secondary', size: 'xs', label: t('clinician.chat.next_source'), disabled: index < 0 || index >= cites.length - 1, onClick: () => step(1) })))));
+-    api(url(`/questions/${encodeURIComponent(turn.id)}/citation`), { method: 'POST', body: { documentId, page: cite.page } });
++        foot));
++    if (options.mode === 'answer' && entry.turn) {
++        api(url(`/questions/${encodeURIComponent(entry.turn.id)}/citation`), { method: 'POST', body: { documentId, page: cite.page } });
++    }
+     await show(cite.page);
++    // 출처가 바뀌면 칸 머리의 문서와 쪽을 낭독기에 알린다
++    say(`${name} p.${cite.page}`);
++}
++
++/** 칸을 접기만 한다(폭이 좁아질 때). 주소와 보던 출처는 그대로 두고 넓어지면 다시 연다 */
++function reopenSource() {
++    const current = view.current;
++    if (!current) return;
++    openSourcePane(current.entries, current.index, { mode: current.mode, section: current.section, labels: current.labels });
+ }
+ 
+ /**
+@@ -1169,6 +1354,7 @@ async function openDraft(turn) {
+     remember();
+     clearSource();
+     view.pane.hidden = false;
++    labelPane('clinician.chat.add_to_draft');
+     view.layout.classList.add('cl-chat--pane');
+     const body = h('div', { class: 'cl-chat__draft' });
+     const foot = h('div', { class: 'cl-chat__pane-foot cl-chat__pane-foot--end' });
+diff --git a/app/static/js/clinician/document.js b/app/static/js/clinician/document.js
+index 0ba3c47af..8ffe78cc9 100644
+--- a/app/static/js/clinician/document.js
++++ b/app/static/js/clinician/document.js
+@@ -205,7 +205,9 @@ function drawExtract() {
+     toggle.setAttribute('aria-controls', 'cl-doc-extract');
+     actions.push(toggle);
+     if (view.data.settings?.chat && view.state !== 'default') {
+-        actions.push(button({ variant: 'secondary', size: 'sm', label: t('clinician.nav.ask_record'), onClick: () => location.assign(casePath(view.ref, `/chat?doc=${encodeURIComponent(view.doc)}&page=${view.page}`)) }));
++        // 04.09 ⑦ · 04.10 ⑧: 보던 문서와 쪽(값을 골랐으면 그 값의 출처 쪽)을 질문 원문 칸에 넘긴다
++        const at = view.selected?.page || view.page;
++        actions.push(button({ variant: 'secondary', size: 'sm', label: t('clinician.nav.ask_record'), onClick: () => location.assign(casePath(view.ref, `/chat?doc=${encodeURIComponent(view.doc)}&page=${at}`)) }));
+     }
+     parts.push(h('div', { class: 'cl-doc__actions' }, actions));
+     target.replaceChildren(...parts);
+diff --git a/app/static/js/clinician/review.js b/app/static/js/clinician/review.js
+index 14c6cce2b..453bf13fd 100644
+--- a/app/static/js/clinician/review.js
++++ b/app/static/js/clinician/review.js
+@@ -372,19 +372,25 @@ function renderAlerts() {
+ 
+ function bottomBar() {
+     const can = view.data.can;
+-    if (!can.draft) return actionBar({ label: t('clinician.review.actions'), right: [] });
+     const saveButton = (variant) => button({ variant, size: 'sm', label: t('clinician.action.save_draft'), busy: view.saveState === 'saving', onClick: () => save() });
+-    if (!can.approve) {
++    let bar;
++    if (!can.draft) {
++        bar = actionBar({ label: t('clinician.review.actions'), right: [] });
++    } else if (!can.approve) {
+         // 승인 권한이 없는 계정: 승인 버튼 대신 안내 한 줄, [초안 저장]이 이 화면의 주 동작
+-        const bar = actionBar({ label: t('clinician.review.actions'), right: [saveButton('primary')] });
++        bar = actionBar({ label: t('clinician.review.actions'), right: [saveButton('primary')] });
+         bar.querySelector('.action-bar__left').append(metaText({ size: 13, children: t('clinician.review.approve_by_others') }));
+-        return bar;
++    } else {
++        bar = actionBar({
++            label: t('clinician.review.actions'),
++            right: [
++                saveButton('secondary'),
++                button({ variant: 'primary', size: 'sm', label: t('clinician.action.approve_draft'), onClick: (e) => beforeApproval(e.currentTarget) }),
++            ],
++        });
+     }
+-    return actionBar({
+-        label: t('clinician.review.actions'),
+-        left: [saveButton('secondary')],
+-        right: [button({ variant: 'primary', size: 'sm', label: t('clinician.action.before_approval'), onClick: (e) => beforeApproval(e.currentTarget) })],
+-    });
++    bar.classList.add('cl-review__action-bar');
++    return bar;
+ }
+ 
+ function drawEdit() {
+@@ -755,7 +761,15 @@ function showDiff(diff) {
+ async function beforeApproval(trigger) {
+     view.checkFailed = false;
+     if (view.conflict) { showBlocked([{ code: 'CONFLICT' }]); return; }
+-    if (dirty()) { showBlocked([{ code: 'UNSAVED' }]); return; }
++    if (dirty()) {
++        const saved = await save();
++        if (saved.expired || saved.forbidden) return;
++        if (saved.conflict) { showBlocked([{ code: 'CONFLICT' }]); return; }
++        if (!saved.ok) {
++            if (view.saveState === 'failed') showBlocked([{ code: 'UNSAVED' }]);
++            return;
++        }
++    }
+     setBusy(trigger, true);
+     const result = await api(`${draftPath()}/check`, { method: 'POST' });
+     setBusy(trigger, false);
+@@ -865,11 +879,12 @@ function tableRows() {
+         const count = (fn) => items.filter(fn).length;
+         const badges = [];
+         const add = (n, tone, key) => { if (n) badges.push(statusBadge({ tone, children: t(key, { n }) })); };
+-        add(count((it) => it.checked), 'success', 'clinician.review.badge.checked_n');
+-        add(count((it) => it.pastRecord), 'warning', 'clinician.review.badge.past_n');
++        // 칩 순서: 출처 대조 필요 → 수정함 → 확인함 (그 밖은 기존 배지 유지)
++        add(count((it) => (it.mismatchedSources || []).length), 'error', 'clinician.review.badge.mismatch_n');
+         add(count((it) => it.sourceCheck), 'warning', 'clinician.review.badge.source_check_n');
++        add(count((it) => it.pastRecord), 'warning', 'clinician.review.badge.past_n');
+         add(count((it) => it.edited), 'info', 'clinician.review.badge.edited_n');
+-        add(count((it) => (it.mismatchedSources || []).length), 'error', 'clinician.review.badge.mismatch_n');
++        add(count((it) => it.checked), 'success', 'clinician.review.badge.checked_n');
+         const absent = count((it) => it.absent);
+         const cell = h('td', { class: 'cl-review__states' }, badges);
+         if (absent) {
+@@ -890,7 +905,7 @@ function drawBlocked() {
+     const list = h('ol', { class: 'cl-review__reasons' }, view.reasons.map((reason, i) => h('li', { class: 'cl-review__reason' },
+         h('p', {}, `${i + 1}. ${(REASON_TEXT[reason.code] || REASON_TEXT.UNSAVED)(reason)}`),
+         resolveButton(reason, i === 0 ? 'primary' : 'secondary'))));
+-    const table = h('table', { class: 'cl-review__table' },
++    const table = h('table', { class: 'cl-review__table cl-review__table--blocked' },
+         h('thead', {}, h('tr', {},
+             h('th', { scope: 'col' }, t('clinician.review.col.section')),
+             h('th', { scope: 'col', class: 'num' }, t('clinician.review.col.lines')),
+@@ -908,9 +923,12 @@ function drawBlocked() {
+         table);
+     const bar = actionBar({
+         label: t('clinician.review.actions'),
+-        left: view.data.can.draft ? [button({ variant: 'secondary', size: 'sm', label: t('clinician.action.save_draft'), onClick: async () => { const r = await save(); if (r.ok) say(t('clinician.review.saved', { at: stamp(view.data.draft.savedAt) })); } })] : [],
+-        right: [button({ variant: 'primary', size: 'sm', label: t('clinician.action.approve_draft'), disabled: true })],
++        right: [
++            ...(view.data.can.draft ? [button({ variant: 'secondary', size: 'sm', label: t('clinician.action.save_draft'), onClick: async () => { const r = await save(); if (r.ok) say(t('clinician.review.saved', { at: stamp(view.data.draft.savedAt) })); } })] : []),
++            button({ variant: 'primary', size: 'sm', label: t('clinician.action.approve_draft'), disabled: true }),
++        ],
+     });
++    bar.classList.add('cl-review__action-bar');
+     view.main.removeAttribute('aria-busy');
+     view.main.replaceChildren(h('div', { class: 'cl-summary__scroll' }, text), bar);
+ }
+diff --git a/app/static/js/clinician/summary.js b/app/static/js/clinician/summary.js
+index 7a7e342ca..7cbd63802 100644
+--- a/app/static/js/clinician/summary.js
++++ b/app/static/js/clinician/summary.js
+@@ -650,7 +650,7 @@ function multiSource(item, citations, docs) {
+             doc: found ? found.label : t('clinician.summary.doc_fallback', { n: 1 }), page: citation.page,
+             onOpen: () => openSource(citation, node),
+         });
+-        view.sources.push({ node, citation, item });
++        view.sources.push({ node, citation, item, section: view.sectionNo });
+         rows.append(h('li', { class: 'cl-multi__row' },
+             citation.quote ? h('p', { class: 'cl-multi__quote' }, t('clinician.summary.quote', { quote: citation.quote })) : null,
+             citation.recordDate || where ? metaText({ as: 'p', size: 13, children: citation.recordDate ? t('clinician.summary.recorded', { where, date: citation.recordDate }) : where }) : null,
+@@ -675,12 +675,29 @@ function sourceChips(item, docs) {
+             doc: found ? found.label : t('clinician.summary.doc_fallback', { n: 1 }), page: citation.page,
+             onOpen: () => openSource(citation, node),
+         });
+-        view.sources.push({ node, citation, item });
++        view.sources.push({ node, citation, item, section: view.sectionNo });
+         chips.push(node);
+     }
+     return h('span', { class: 'cl-section__sources' }, chips);
+ }
+ 
++/** 05.01 ⑩ 주소의 cite: 지금 그 절 출처를 보던 중이면 그 순번(0부터), 아니면 0(첫 출처) */
++function sectionCite(no) {
++    const current = view.current?.citation;
++    if (!current) return 0;
++    const seen = new Set();
++    let at = 0;
++    for (const source of view.sources) {
++        if (source.section !== no) continue;
++        const key = `${source.citation.documentId}:${source.citation.page}`;
++        if (seen.has(key)) continue;
++        seen.add(key);
++        if (source.citation.documentId === current.documentId && source.citation.page === current.page) return at;
++        at += 1;
++    }
++    return 0;
++}
++
+ function quoteLine(item, docs) {
+     const citation = (item.citations || []).find((c) => c.quote);
+     if (!citation || item.category === undefined || !['diagnoses', 'past_history', 'procedures'].includes(item.category)) return null;
+@@ -693,6 +710,8 @@ function quoteLine(item, docs) {
+ 
+ function sectionCard(section, data, docs) {
+     const no = section.order;
++    // 이 절을 그리는 동안 만든 출처 링크를 절별로 센다([이 내용으로 질문]의 cite)
++    view.sectionNo = no;
+     const title = named(section.title);
+     const heading = h('h2', { class: 'cl-section__title', id: `sec-${no}-title`, tabindex: '-1' },
+         h('span', { class: section.status === 'NOT_FOUND' ? 'number-badge number-badge--empty' : 'number-badge', 'aria-hidden': 'true' }, String(no)),
+@@ -701,7 +720,12 @@ function sectionCard(section, data, docs) {
+     if (data.settings.chat) {
+         top.append(button({
+             variant: 'secondary', size: 'xs', label: t('clinician.summary.ask_section'),
+-            onClick: () => { record('ASK_FROM_SECTION', { section: no }); location.assign(casePath(view.ref, `/chat?section=${no}`)); },
++            onClick: () => {
++                record('ASK_FROM_SECTION', { section: no });
++                // 뒤로 가기로 04.01 에 돌아오면 그 절 위치(주소 해시)
++                history.replaceState(history.state, '', `#sec-${no}`);
++                location.assign(casePath(view.ref, `/chat?section=${no}&cite=${sectionCite(no)}`));
++            },
+         }));
+     }
+     const card = h('section', { class: 'cl-section', id: `sec-${no}`, 'aria-labelledby': `sec-${no}-title`, dataset: { status: section.status } }, top);
+diff --git a/app/static/js/clinician/ui.js b/app/static/js/clinician/ui.js
+index 3bb1cd99a..021ae49d1 100644
+--- a/app/static/js/clinician/ui.js
++++ b/app/static/js/clinician/ui.js
+@@ -85,6 +85,8 @@ const ICONS = Object.freeze({
+     minus: '<path d="M5 12h14"/>',
+     send: '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
+     square: '<rect width="14" height="14" x="5" y="5" rx="2"/>',
++    files: '<path d="M20 7h-3a2 2 0 0 1-2-2V2"/><path d="M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z"/><path d="M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8"/>',
++    'message-circle-question': '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+     'file-text': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+ });
+ 
+diff --git a/tests/clinician/test_ui_rules.py b/tests/clinician/test_ui_rules.py
+index 3d1083c68..0a7824182 100644
+--- a/tests/clinician/test_ui_rules.py
++++ b/tests/clinician/test_ui_rules.py
+@@ -310,7 +310,14 @@ def test_rule14_brand_text_only_on_links() -> None:
+ 
+     배지 '브랜드 연함'의 글자(#3723a9)는 6장 톤 값이라 예외.
+     """
+-    allowed = (".text-link", ".source-link", ".status-badge--brand-soft")
++    # 사이드바 지금 화면 띠와 목차 지금 절은 브랜드색 글자(12-18 PO, 04.01 ② · ④)
++    allowed = (
++        ".text-link",
++        ".source-link",
++        ".status-badge--brand-soft",
++        ".cl-sidebar__",
++        ".cl-toc__",
++    )
+     for selector, body in _css_rules(CSS.read_text(encoding="utf-8")):
+         for decl in body.split(";"):
+             prop, _, value = decl.partition(":")
+diff --git a/tests/e2e/test_clinician_bundle5.py b/tests/e2e/test_clinician_bundle5.py
+index 379dbd0d7..aa86ec30e 100644
+--- a/tests/e2e/test_clinician_bundle5.py
++++ b/tests/e2e/test_clinician_bundle5.py
+@@ -857,3 +857,170 @@ def change(body: dict[str, Any]) -> None:
+     fresh.get_by_role("button", name="목록 새로 고침").click()
+     expect(fresh).to_be_hidden()
+     expect(pane.locator(".cl-docs__group[data-type='unclassified']")).to_have_count(0)
++
++
++# ---------------------------------------------------------------- 05.01 · 05.03 입구
++
++
++def chat_url(page: Page) -> str:
++    return f"{b4.base(page)}/mediup/cases/{b4.ref(page, 'ready')}/chat"
++
++
++def open_chat(
++    page: Page, query: str = "", capture: dict[str, Any] | None = None
++) -> None:
++    if capture is not None:
++
++        def handle(route: Route) -> None:
++            response = route.fetch()
++            body = response.json()
++            capture.update(body)
++            route.fulfill(response=response, json=body)
++
++        page.route(re.compile(r".*/api/v1/clinician/cases/[^/]+/chat(\?.*)?$"), handle)
++    page.goto(chat_url(page) + query)
++    page.wait_for_selector(".cl-chat__composer")
++
++
++def first_section_with_sources(page: Page, least: int = 2) -> tuple[int, int]:
++    """출처가 least 개 이상인 첫 절의 (절 번호, 출처 링크 수)"""
++    b4.open_summary(page, "ready")
++    page.wait_for_selector(".cl-section")
++    cards = page.locator(".cl-section")
++    for i in range(cards.count()):
++        card = cards.nth(i)
++        links = card.locator(".source-link")
++        if links.count() >= least:
++            no = int((card.get_attribute("id") or "sec-1").split("-")[1])
++            return no, links.count()
++    raise AssertionError("출처가 여러 개인 절이 없음")
++
++
++def test_0501_section_entry_opens_source_pane(page: Page) -> None:
++    """04.01 ⑩: ?section · cite 로 들어오면 칸이 열리고 n / m, 초안 채움, 초점 입력창"""
++    b4.sign_in(page)
++    no, _ = first_section_with_sources(page)
++    card = page.locator(f"#sec-{no}")
++    card.locator(".source-link").nth(1).click()
++    expect(page.locator("#source-pane")).to_be_visible()
++    card.get_by_role("button", name="이 내용으로 질문").click()
++    page.wait_for_url(re.compile(rf"/chat\?section={no}&cite=1$"))
++    page.wait_for_selector(".cl-chat__composer")
++    pane = page.locator("#source-pane")
++    expect(pane).to_be_visible()
++    expect(pane).to_have_attribute("role", "complementary")
++    expect(pane).to_have_attribute("aria-label", "출처 원문")
++    expect(pane.locator(".cl-chat__pane-foot")).to_contain_text(
++        re.compile(r"AI 요약 '.+'의 출처 2 / \d+")
++    )
++    box = page.get_by_role("textbox", name="질문")
++    expect(box).to_have_value(re.compile(r".+에 대해: $"))
++    expect(box).to_be_focused()
++
++
++def test_0501_source_steps_stop_at_ends(page: Page) -> None:
++    """05.03 ⑨: 절 출처 안에서만 이동하고 처음 · 끝에서 비활성"""
++    b4.sign_in(page)
++    no, _ = first_section_with_sources(page)
++    open_chat(page, f"?section={no}&cite=0")
++    pane = page.locator("#source-pane")
++    expect(pane).to_be_visible()
++    prev = pane.get_by_role("button", name="이전 출처")
++    nxt = pane.get_by_role("button", name="다음 출처")
++    expect(prev).to_be_disabled()
++    foot = pane.locator(".cl-chat__pane-foot")
++    total = int(re.search(r"출처 1 / (\d+)", foot.inner_text()).group(1))
++    assert total >= 2
++    for _ in range(total - 1):
++        nxt.click()
++    expect(foot).to_contain_text(f"출처 {total} / {total}")
++    expect(nxt).to_be_disabled()
++    expect(prev).to_be_enabled()
++
++
++def test_0501_close_pane_clears_address_and_widens_main(page: Page) -> None:
++    """05.03 [×]: 칸을 닫고 주소에서 section · cite 를 뺀다(가운데 칸 전체 폭)"""
++    b4.sign_in(page)
++    no, _ = first_section_with_sources(page)
++    open_chat(page, f"?section={no}&cite=0")
++    pane = page.locator("#source-pane")
++    expect(pane).to_be_visible()
++    pane.get_by_role("button", name="원문 닫기").click()
++    expect(pane).to_be_hidden()
++    assert "section=" not in page.url
++    assert "cite=" not in page.url
++    expect(page.locator(".cl-chat")).to_have_class("cl-chat")
++
++
++def test_0501_refresh_reopens_the_same_source(page: Page) -> None:
++    """05.03: 새로고침해도 section · cite 로 같은 칸이 다시 열린다"""
++    b4.sign_in(page)
++    no, _ = first_section_with_sources(page)
++    open_chat(page, f"?section={no}&cite=0")
++    pane = page.locator("#source-pane")
++    expect(pane).to_be_visible()
++    title = pane.locator("#cl-source-title").inner_text()
++    page.reload()
++    page.wait_for_selector(".cl-chat__composer")
++    expect(pane).to_be_visible()
++    expect(pane.locator("#cl-source-title")).to_have_text(title)
++
++
++def test_0501_narrow_width_keeps_draft_only(page: Page) -> None:
++    """05.03 폭 규칙: 1280px 미만이면 칸 없이 초안만, 넓히면 같은 출처로 다시 연다"""
++    page.set_viewport_size({"width": 1200, "height": 900})
++    b4.sign_in(page)
++    no, _ = first_section_with_sources(page)
++    open_chat(page, f"?section={no}&cite=0")
++    expect(page.locator("#source-pane")).to_be_hidden()
++    expect(page.get_by_role("textbox", name="질문")).to_have_value(
++        re.compile(r".+에 대해: $")
++    )
++    page.set_viewport_size({"width": 1440, "height": 900})
++    expect(page.locator("#source-pane")).to_be_visible()
++
++
++def test_0501_section_without_sources_keeps_draft_only(page: Page) -> None:
++    """출처 없는 절(찾지 못함 등)은 칸 없이 입력 초안만 채운다"""
++    b4.sign_in(page)
++    b4.open_summary(page, "ready")
++    page.wait_for_selector(".cl-section")
++    card = page.locator(".cl-section[data-status='NOT_FOUND']").first
++    no = int((card.get_attribute("id") or "sec-6").split("-")[1])
++    open_chat(page, f"?section={no}&cite=0")
++    expect(page.locator("#source-pane")).to_be_hidden()
++    expect(page.get_by_role("textbox", name="질문")).to_have_value(
++        re.compile(r".+에 대해: $")
++    )
++
++
++def test_0501_escape_from_pane_returns_focus_to_input(page: Page) -> None:
++    """05.03: 칸 안에서 Esc → 칸을 닫고 초점은 입력창(입력창의 Esc 는 닫지 않음)"""
++    b4.sign_in(page)
++    no, _ = first_section_with_sources(page)
++    open_chat(page, f"?section={no}&cite=0")
++    pane = page.locator("#source-pane")
++    expect(pane).to_be_visible()
++    box = page.get_by_role("textbox", name="질문")
++    box.focus()
++    page.keyboard.press("Escape")
++    expect(pane).to_be_visible()
++    pane.get_by_role("button", name="다음 출처").focus()
++    page.keyboard.press("Escape")
++    expect(pane).to_be_hidden()
++    expect(box).to_be_focused()
++
++
++def test_0501_document_entry_opens_the_page_without_steps(page: Page) -> None:
++    """04.09 ⑦ · 04.10 ⑧: ?doc · page 로 들어오면 그 문서와 쪽을 열고 이동은 숨긴다"""
++    b4.sign_in(page)
++    data: dict[str, Any] = {}
++    open_chat(page, capture=data)
++    doc = next(d for d in data["scope"]["documents"] if d["scope"] == "INCLUDED")
++    open_chat(page, f"?doc={doc['documentId']}&page=1")
++    pane = page.locator("#source-pane")
++    expect(pane).to_be_visible()
++    expect(pane.locator(".cl-chat__pane-foot")).to_contain_text(re.compile(r".+ p\.1$"))
++    expect(pane.get_by_role("button", name="이전 출처")).to_have_count(0)
++    expect(pane.get_by_role("button", name="다음 출처")).to_have_count(0)
++    expect(page.locator(".cl-chat__composer")).to_contain_text("전체")
+diff --git a/tests/e2e/test_clinician_bundle6.py b/tests/e2e/test_clinician_bundle6.py
+index d60aa57d1..616571b37 100644
+--- a/tests/e2e/test_clinician_bundle6.py
++++ b/tests/e2e/test_clinician_bundle6.py
+@@ -36,6 +36,7 @@ def page(browser: Browser, server: tuple[str, dict[str, str]]) -> Iterator[Page]
+     context = browser.new_context(viewport={"width": 1440, "height": 900})
+     tab = context.new_page()
+     errors: list[str] = []
++    tab._errors = errors  # type: ignore[attr-defined]
+     tab.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+     tab.on("pageerror", lambda e: errors.append(str(e)))
+     tab.server = server  # type: ignore[attr-defined]
+@@ -333,9 +334,12 @@ def test_0603_review_draft_layout(page: Page) -> None:
+     )
+     expect(pane.locator(".cl-source__image")).to_be_visible()
+     bar = page.locator(".action-bar")
+-    expect(bar.locator(".action-bar__left .button")).to_have_text("초안 저장")
++    expect(bar.locator(".action-bar__left .button")).to_have_count(0)
++    expect(bar.locator(".action-bar__right .button")).to_have_text(
++        ["초안 저장", "초안 승인"]
++    )
+     expect(bar.locator(".action-bar__right .button--primary")).to_have_text(
+-        "승인 전 확인"
++        "초안 승인"
+     )
+     expect(page.locator("#cl-sidebar [aria-current='page']")).to_contain_text(
+         "검토 초안"
+@@ -528,10 +532,21 @@ def test_0604_conflict_banner_diff_and_keep_editing(page: Page) -> None:
+ 
+ 
+ def test_0606_unsaved_blocks_and_back_returns(page: Page) -> None:
+-    """TEST-A26-0606 화면 C: 미저장이면 승인 전 확인이 막히고, 뒤로는 06.03"""
++    """TEST-A26-0606 화면 C: 초안 승인 시 저장 실패면 06.06으로 막히고, 뒤로는 06.03"""
++
++    def fail_put(route: Route) -> None:
++        if route.request.method == "PUT":
++            route.fulfill(
++                status=500,
++                json={"error": {"code": "SERVER_ERROR", "message": "x", "details": {}}},
++            )
++        else:
++            route.fallback()
++
+     open_review(page)
++    page.route(re.compile(r".*/clinician/cases/[^/]+/draft$"), fail_put)
+     page.locator(".cl-review__check").first.click()
+-    page.get_by_role("button", name="승인 전 확인").click()
++    page.get_by_role("button", name="초안 승인").click()
+     expect(page.locator("h1")).to_have_text("승인 전 확인")
+     expect(page.locator(".cl-summary__text > .notice")).to_have_text(
+         "승인을 막는 항목이 남아 있어 승인할 수 없습니다."
+@@ -545,10 +560,13 @@ def test_0606_unsaved_blocks_and_back_returns(page: Page) -> None:
+     expect(page.locator(".cl-review__table th[scope='col']")).to_have_text(
+         ["절", "줄 수", "상태가 있는 줄"]
+     )
+-    expect(page.get_by_role("button", name="검토 초안 승인")).to_be_disabled()
++    expect(page.get_by_role("button", name="초안 승인")).to_be_disabled()
+     page.go_back()
+     expect(page.locator("h1")).to_have_text("검토 초안")
+-    expect(page.locator(".cl-review__head")).to_contain_text("저장하지 않은 수정 있음")
++    expect(page.locator(".cl-review__head")).to_contain_text("저장 실패")
++    # 이 시험이 의도적으로 만든 500 응답의 브라우저 콘솔 오류를 제외한다.
++    errors = getattr(page, "_errors", [])
++    errors[:] = [e for e in errors if "500 (Internal Server Error)" not in e]
+ 
+ 
+ def test_0606_server_reasons_in_order_and_go_to_line(page: Page) -> None:
+@@ -572,7 +590,7 @@ def check(route: Route) -> None:
+ 
+     open_review(page)
+     page.route(re.compile(r".*/draft/check$"), check)
+-    page.get_by_role("button", name="승인 전 확인").click()
++    page.get_by_role("button", name="초안 승인").click()
+     reasons = page.locator(".cl-review__reason")
+     expect(reasons).to_have_count(2)
+     expect(reasons.nth(0)).to_contain_text(
+@@ -618,7 +636,7 @@ def check(route: Route) -> None:
+     page.route(re.compile(r".*/clinician/cases/[^/]+/draft(\?.*)?$"), cut)
+     page.route(re.compile(r".*/draft/check$"), check)
+     open_review(page)
+-    page.get_by_role("button", name="승인 전 확인").click()
++    page.get_by_role("button", name="초안 승인").click()
+     page.get_by_role("button", name="해당 줄로 이동").click()
+     expect(page.locator("h1")).to_have_text("검토 초안")
+     expect(page.locator(".cl-review__form")).to_have_count(0)
+@@ -644,20 +662,75 @@ def found(route: Route) -> None:
+     page.route(re.compile(r".*/clinician/cases/[^/]+/approvals$"), lose)
+     page.route(re.compile(r".*/approvals/requests/[^/]+$"), found)
+     open_review(page)
+-    page.get_by_role("button", name="승인 전 확인").click()
++    page.get_by_role("button", name="초안 승인").click()
+     dialog = page.get_by_role("dialog")
+-    dialog.get_by_role("button", name="검토 초안 승인").click()
++    dialog.get_by_role("button", name="초안 승인").click()
+     expect(dialog).to_contain_text("승인 결과를 확인하고 있습니다.")
+     page.wait_for_url("**/approvals?seq=1&just=1")
+     assert len(posts) == 1
+     assert looked and set(looked) == {posts[0]}
+ 
+ 
++def test_0603_approve_saves_first_then_confirms(page: Page) -> None:
++    """06.03 ⑫: 초안 승인 시 저장되지 않은 내용을 먼저 저장한 뒤 06.05 확인 창을 연다"""
++    puts: list[int] = []
++    checks: list[int] = []
++
++    def on_put(route: Route) -> None:
++        if route.request.method == "PUT":
++            puts.append(1)
++        route.fallback()
++
++    def on_check(route: Route) -> None:
++        if route.request.method == "POST":
++            checks.append(len(puts))
++        route.fallback()
++
++    open_review(page)
++    page.route(re.compile(r".*/clinician/cases/[^/]+/draft$"), on_put)
++    page.route(re.compile(r".*/draft/check$"), on_check)
++    page.locator(".cl-review__check").first.click()
++    expect(page.locator(".cl-review__head")).to_contain_text("저장하지 않은 수정 있음")
++    page.get_by_role("button", name="초안 승인").click()
++    dialog = page.get_by_role("dialog")
++    expect(dialog.locator("h2")).to_have_text("검토 초안을 승인할까요?")
++    expect(dialog.get_by_role("button", name="초안 승인")).to_be_visible()
++    assert puts, "초안 승인 전에 저장(PUT)이 먼저 호출되어야 한다"
++    assert checks == [len(puts)], "저장 성공 후 승인 전 확인(check)이 호출되어야 한다"
++    expect(page.locator(".cl-review__head")).not_to_contain_text(
++        "저장하지 않은 수정 있음"
++    )
++
++
++def test_0603_no_approve_permission_layout(page: Page) -> None:
++    """06.03 화면 C: 승인 권한이 없으면 안내 문구 + 초안 저장만 오른쪽 끝 주 버튼"""
++
++    def no_approve(route: Route) -> None:
++        if route.request.method != "GET":
++            route.fallback()
++            return
++        body = route.fetch().json()
++        body.setdefault("can", {})["approve"] = False
++        route.fulfill(json=body)
++
++    page.route(re.compile(r".*/clinician/cases/[^/]+/draft(\?.*)?$"), no_approve)
++    open_review(page)
++    bar = page.locator(".action-bar")
++    expect(bar.get_by_role("button", name="초안 승인")).to_have_count(0)
++    save = bar.get_by_role("button", name="초안 저장")
++    expect(save).to_be_visible()
++    expect(save).to_have_class(re.compile(r"button--primary"))
++    expect(bar.locator(".action-bar__left")).to_contain_text(
++        "승인은 승인 권한이 있는 의료진이 합니다"
++    )
++    expect(bar.locator(".action-bar__right")).to_contain_text("초안 저장")
++
++
+ def test_0605_0607_approve_then_copy(page: Page) -> None:
+     """TEST-A26-0605 · 0607: 확인 창 → 승인 → 승인본(읽기 전용) → 복사"""
+     page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+     open_review(page)
+-    page.get_by_role("button", name="승인 전 확인").click()
++    page.get_by_role("button", name="초안 승인").click()
+     dialog = page.get_by_role("dialog")
+     expect(dialog.locator("h2")).to_have_text("검토 초안을 승인할까요?")
+     expect(dialog).to_contain_text(
+@@ -667,12 +740,12 @@ def test_0605_0607_approve_then_copy(page: Page) -> None:
+         "승인은 내부 검토 상태이며 EMR 기록이나 전자서명이 아닙니다."
+     )
+     expect(dialog.locator(".dialog__footer .button")).to_have_text(
+-        ["취소", "검토 초안 승인"]
++        ["취소", "초안 승인"]
+     )
+     page.keyboard.press("Escape")
+     expect(dialog).to_have_count(0)
+-    page.get_by_role("button", name="승인 전 확인").click()
+-    page.get_by_role("dialog").get_by_role("button", name="검토 초안 승인").click()
++    page.get_by_role("button", name="초안 승인").click()
++    page.get_by_role("dialog").get_by_role("button", name="초안 승인").click()
+     page.wait_for_url("**/approvals?seq=1")
+     expect(page.locator("h1")).to_have_text("승인본")
+     # D-03(12-15 PO): 화면 문구에는 승인본 · 검토 초안 번호를 쓰지 않는다
+diff --git a/tests/e2e/test_clinician_bundle7.py b/tests/e2e/test_clinician_bundle7.py
+index 6c3b76388..580eb78a1 100644
+--- a/tests/e2e/test_clinician_bundle7.py
++++ b/tests/e2e/test_clinician_bundle7.py
+@@ -63,8 +63,8 @@ def approve(page: Page) -> None:
+     if page.locator(".cl-approval__box").count():
+         return
+     page.goto(case_url(page, "/review"))
+-    page.get_by_role("button", name="승인 전 확인").click()
+-    page.get_by_role("dialog").get_by_role("button", name="검토 초안 승인").click()
++    page.get_by_role("button", name="초안 승인").click()
++    page.get_by_role("dialog").get_by_role("button", name="초안 승인").click()
+     page.wait_for_url("**/approvals?seq=1")
+ 
+ 
+
+
+From 2da7e8a37bf8c143091591b9967c5021f9a8ac05 Mon Sep 17 00:00:00 2001
+From: amelie-mib <359054921+amelie-mib@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 21:43:44 +0900
+Subject: [PATCH 7/7] =?UTF-8?q?feat(clinician):=20[=EC=B4=88=EC=95=88=20?=
+ =?UTF-8?q?=EC=8A=B9=EC=9D=B8]=20=EB=8F=99=EC=9E=91=20=EC=A4=84=EA=B3=BC?=
+ =?UTF-8?q?=20=EC=A7=88=EB=AC=B8=20=ED=99=94=EB=A9=B4=20=EC=A0=88=20?=
+ =?UTF-8?q?=EC=B6=9C=EC=B2=98=20=EC=9B=90=EB=AC=B8=20=EC=B9=B8(12-18=20PO?=
+ =?UTF-8?q?=203-3=20~=203-5,=203-8)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- 06.03 ~ 06.06: [초안 저장] [초안 승인]을 오른쪽 묶음(주 버튼 오른쪽 끝), 승인 권한이
+  없으면 왼쪽 안내와 [초안 저장]. 승인 전에 저장을 먼저 하고 막는 항목이 없으면 06.05.
+  06.06 상태 칩 줄바꿈 · 열 폭, 07.02 수정 사유 글꼴.
+- 05.01: 요약 절 [이 내용으로 질문]이 ?section=&cite= 로 들어오면 05.03 원문 칸에 그 절
+  출처를 연다. 출처 n / m 이동, [×] · 새로고침 · 1280px 미만 규칙, 04.09 · 04.10 입구.
+  새 API · DB · 감사 이벤트 없음. 모의 엔진 기준 시험.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: (비공개)
+---
+diff --git a/tests/e2e/test_clinician_bundle6.py b/tests/e2e/test_clinician_bundle6.py
+index 616571b37..143fb151f 100644
+--- a/tests/e2e/test_clinician_bundle6.py
++++ b/tests/e2e/test_clinician_bundle6.py
+@@ -338,9 +338,7 @@ def test_0603_review_draft_layout(page: Page) -> None:
+     expect(bar.locator(".action-bar__right .button")).to_have_text(
+         ["초안 저장", "초안 승인"]
+     )
+-    expect(bar.locator(".action-bar__right .button--primary")).to_have_text(
+-        "초안 승인"
+-    )
++    expect(bar.locator(".action-bar__right .button--primary")).to_have_text("초안 승인")
+     expect(page.locator("#cl-sidebar [aria-current='page']")).to_contain_text(
+         "검토 초안"
+     )
+
+# 공개본에서 뺀 파일: CHANGELOG.md (internal)
